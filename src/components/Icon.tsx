@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 
 export type IconName =
   | 'arrow' | 'arrowUpRight' | 'calendar' | 'check' | 'chevron' | 'clock' | 'close' | 'code' | 'data'
-  | 'office' | 'phone' | 'pause' | 'play' | 'search' | 'tally' | 'pin' | 'drag' | 'shield' | 'cloud';
+  | 'office' | 'phone' | 'pause' | 'play' | 'search' | 'tally' | 'pin' | 'drag' | 'shield' | 'cloud'
+  | 'cap' | 'monitor' | 'award' | 'users' | 'rupee' | 'bulb';
 
 const paths: Record<IconName, ReactNode> = {
   arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
@@ -24,6 +25,12 @@ const paths: Record<IconName, ReactNode> = {
   drag: <path d="M8 12h8M5 9l-3 3 3 3M19 9l3 3-3 3" />,
   shield: <path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3Z" />,
   cloud: <path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 9.1 4.5 4.5 0 0 0 7 18Z" />,
+  cap: <><path d="M2 9l10-5 10 5-10 5L2 9Z" /><path d="M6 11v5c3 2.5 9 2.5 12 0v-5M22 9v6" /></>,
+  monitor: <><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></>,
+  award: <><circle cx="12" cy="9" r="6" /><path d="m8.5 14-1.5 7 5-3 5 3-1.5-7" /></>,
+  users: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c1.8.8 3 2.6 3.5 5.2" /></>,
+  rupee: <path d="M6 4h12M6 9h12M9 4c6 0 6 10 0 10H6l8 7" />,
+  bulb: <><path d="M9 18h6M10 21h4" /><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z" /></>,
 };
 
 export function Icon({ name, size = 20, className = '' }: { name: IconName; size?: number; className?: string }) {

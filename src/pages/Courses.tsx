@@ -1,14 +1,14 @@
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { courses, type CourseCategory } from '../data/courses';
-import { categories, categoryOrder, feeOf, formatFee, hoursOf, whatsappFor } from '../data/site';
+import { categories, categoryOrder, hoursOf, whatsappFor } from '../data/site';
 import { useTitle } from '../lib/hooks';
 import { Button } from '../components/Button';
 import { Icon, categoryIcon } from '../components/Icon';
 import { SlidingTabs } from '../components/SlidingTabs';
 import type { StyleVars } from '../components/Motion';
 
-type Sort = 'recommended' | 'duration' | 'fee';
+type Sort = 'recommended' | 'duration';
 
 export function Courses() {
   useTitle('All courses · CSC Puliampatti');
@@ -16,7 +16,7 @@ export function Courses() {
   const rawCat = params.get('cat');
   const cat: CourseCategory | 'all' = rawCat && rawCat in categories ? (rawCat as CourseCategory) : 'all';
   const q = params.get('q') ?? '';
-  const sort = (['duration', 'fee'].includes(params.get('sort') ?? '') ? params.get('sort') : 'recommended') as Sort;
+  const sort = (params.get('sort') === 'duration' ? params.get('sort') : 'recommended') as Sort;
 
   const update = (key: string, value: string, fallback: string) =>
     setParams((prev) => {
@@ -32,7 +32,6 @@ export function Courses() {
       (cat === 'all' || c.category === cat) &&
       (!term || `${c.title} ${c.code} ${c.description}`.toLowerCase().includes(term)));
     if (sort === 'duration') result.sort((a, b) => hoursOf(a) - hoursOf(b));
-    if (sort === 'fee') result.sort((a, b) => feeOf(a) - feeOf(b));
     return result;
   }, [cat, q, sort]);
 
@@ -65,7 +64,6 @@ export function Courses() {
             <select value={sort} onChange={(e) => update('sort', e.target.value, 'recommended')}>
               <option value="recommended">Recommended</option>
               <option value="duration">Shortest first</option>
-              <option value="fee">Lowest fee first</option>
             </select>
             <Icon name="chevron" size={16} />
           </label>
@@ -89,7 +87,6 @@ export function Courses() {
                   <p>{c.description}</p>
                   <span className="tile-meta">
                     <span><Icon name="clock" size={15} />{c.duration}</span>
-                    <span>{formatFee(c)}</span>
                     <b><Icon name="arrow" size={17} /></b>
                   </span>
                 </Link>

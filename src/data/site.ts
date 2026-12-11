@@ -14,8 +14,6 @@ export const categories: Record<
 export const categoryOrder: CourseCategory[] = ['development', 'office', 'data', 'cloud', 'security'];
 
 export const hoursOf = (course: Course) => parseInt(course.duration, 10) || 0;
-export const feeOf = (course: Course) => parseInt(course.fee.replace(/\D/g, ''), 10) || 0;
-export const formatFee = (course: Course) => `₹${feeOf(course).toLocaleString('en-IN')}`;
 
 export const contact = {
   phone: '+91 90424 73352',
@@ -53,9 +51,10 @@ export const faqs = [
   ['Can I try a class first?', 'Yes — ask us for a free 30-minute demo and meet the team before choosing a course.'],
 ] as const;
 
-export const journeys = [
-  { name: 'Arun', role: 'Engineering student', courseId: 'hdfd', text: 'From C and Java to React, databases and Django — a complete foundation for building real products.' },
-  { name: 'Meena', role: 'Commerce graduate', courseId: 'tally-prime', text: 'Accounting fundamentals to GST, e-way billing, inventory and payroll in TallyPrime.' },
-  { name: 'Nila', role: 'Data aspirant', courseId: 'adad', text: 'Python, NumPy and Pandas through to machine learning and neural networks.' },
-  { name: 'Karthik', role: 'Tech enthusiast', courseId: 'dce', text: 'Penetration testing, Kali Linux, network security and defensive controls.' },
+/** Mock student reviews (sample content) — replace with real, consented student feedback before launch. */
+export const reviews = [
+  { name: 'Priya S.', courseId: 'hdca-tally', batch: '2023', rating: 5, text: 'I walked in knowing only how to switch a computer on. Six months later I was handling GST billing in Tally for my uncle’s shop.' },
+  { name: 'Karthik R.', courseId: 'dce', batch: '2024', rating: 5, text: 'The ethical hacking labs were hands-on from the first week. Having my own PC meant I could break things and fix them without waiting.' },
+  { name: 'Divya M.', courseId: 'adad', batch: '2024', rating: 5, text: 'Our mentor explained machine learning in Tamil first, then in English. That is when the maths finally clicked for me.' },
+  { name: 'Arun K.', courseId: 'hdfd', batch: '2023', rating: 5, text: 'We built a complete React and Django project as a team. I showed it in my interview and they asked about it for twenty minutes.' },
 ];

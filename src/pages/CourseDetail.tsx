@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { courses } from '../data/courses';
-import { categories, contact, formatFee, whatsappFor } from '../data/site';
+import { categories, contact, whatsappFor } from '../data/site';
 import { useTitle } from '../lib/hooks';
 import { Button } from '../components/Button';
 import { Icon, categoryIcon } from '../components/Icon';
@@ -35,7 +35,7 @@ export function CourseDetail() {
         <p className="detail-lead">{course.description}</p>
         <dl className="facts">
           <div><dt>Duration</dt><dd>{course.duration}</dd></div>
-          <div><dt>Course fee</dt><dd>{formatFee(course)}</dd></div>
+          <div><dt>Certificate</dt><dd>ISO 9001:2015</dd></div>
           <div><dt>Who it’s for</dt><dd>{course.audience}</dd></div>
           <div><dt>Prerequisites</dt><dd>{course.prerequisites}</dd></div>
         </dl>
@@ -76,8 +76,8 @@ export function CourseDetail() {
         <aside className="enquire">
           <div className="enquire-card">
             <span className="enquire-code">{course.code}</span>
-            <b className="enquire-fee">{formatFee(course)}</b>
-            <span className="enquire-dur"><Icon name="clock" size={15} />{course.duration} · ISO 9001:2015 certificate</span>
+            <b className="enquire-headline">{course.duration}</b>
+            <span className="enquire-dur"><Icon name="check" size={15} />ISO 9001:2015 certificate · Free demo class</span>
             <Button href={enquiry}>Enquire on WhatsApp <Icon name="arrowUpRight" size={18} /></Button>
             <a className="enquire-phone" href={contact.tel}><Icon name="phone" size={16} />{contact.phone}</a>
             <p>Ask for a free 30-minute demo before you enrol.</p>
@@ -98,7 +98,7 @@ export function CourseDetail() {
                 <span className="tile-spine" />
                 <span className="tile-top"><span className="tile-code">{c.code}</span><span className="tile-cat"><Icon name={categoryIcon[c.category]} size={15} />{m.short}</span></span>
                 <h2>{c.title}</h2>
-                <span className="tile-meta"><span><Icon name="clock" size={15} />{c.duration}</span><span>{formatFee(c)}</span><b><Icon name="arrow" size={17} /></b></span>
+                <span className="tile-meta"><span><Icon name="clock" size={15} />{c.duration}</span><b><Icon name="arrow" size={17} /></b></span>
               </Link>
             );
           })}

@@ -1,16 +1,19 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { courses, type CourseCategory } from '../data/courses';
-import { branchHeads, categories, categoryOrder, contact, faqs, formatFee, founder, journeys, whatsappFor } from '../data/site';
+import { branchHeads, categories, categoryOrder, contact, faqs, founder, whatsappFor } from '../data/site';
 import { hasWebGL, useInView, useReducedMotion, useTitle } from '../lib/hooks';
 import { Button } from '../components/Button';
-import { Icon } from '../components/Icon';
-import { Counter, Curtain, Reveal, Tilt, WordReveal, type StyleVars } from '../components/Motion';
+import { Icon, type IconName } from '../components/Icon';
+import { Curtain, Reveal, Tilt, WordReveal } from '../components/Motion';
 import { SlidingTabs } from '../components/SlidingTabs';
+import { TamilNaduMap } from '../components/TamilNaduMap';
+import { tnPins } from '../data/tnMap';
+import { WhyRoadmap } from '../components/WhyRoadmap';
+import { ReviewDeck } from '../components/ReviewDeck';
 import type { ShelfRow } from '../components/three/Bookshelf';
 import type { PanoControl } from '../components/three/LabPanorama';
 
-const HeroScene = lazy(() => import('../components/three/HeroScene'));
 const Bookshelf = lazy(() => import('../components/three/Bookshelf'));
 const LabPanorama = lazy(() => import('../components/three/LabPanorama'));
 
@@ -19,49 +22,104 @@ function SectionIndex({ n, label, light = false }: { n: string; label: string; l
 }
 
 /* ---------- 01 Hero ---------- */
+const totalPins = tnPins.length;
+// intro timeline (ms): GPS pin → map draws in the centre → districts link one by one → particles → content
+const MAP_AT = 1100;           // map starts drawing behind the landed GPS pin
+const FLY_AT = 2100;           // GPS pin has been fully visible for 1s, then flies into the map
+const PINS_AT = FLY_AT + 800;  // ...and lands on Puliampatti as the home pin lights
+const PIN_STEP = 75;
+const PARTICLES_AT = PINS_AT + (totalPins - 1) * PIN_STEP + 650;
+const DONE_AT = PARTICLES_AT + 1300;
+// play the full landing sequence once per page load, not on every client-side return to Home
+let introPlayed = false;
+
+type Phase = 'gps' | 'map' | 'particles' | 'done';
+
+function GpsMark({ flying, markRef }: { flying: boolean; markRef: RefObject<HTMLDivElement | null> }) {
+  return (
+    <div className={`hero-gps ${flying ? 'is-flying' : ''}`} aria-hidden="true">
+      <div ref={markRef} className="hero-gps-mark">
+        <span className="hero-gps-ring" /><span className="hero-gps-ring late" />
+        <svg className="hero-gps-pin" viewBox="0 0 64 72">
+          <path className="hero-gps-body" d="M32 4C18.7 4 9 14 9 27c0 17.5 23 39 23 39s23-21.5 23-39C55 14 45.3 4 32 4Z" />
+          <path className="hero-gps-trace" d="M32 4C18.7 4 9 14 9 27c0 17.5 23 39 23 39s23-21.5 23-39C55 14 45.3 4 32 4Z" pathLength={1} />
+          <circle className="hero-gps-core" cx="32" cy="27" r="8.5" />
+        </svg>
+        <span className="hero-gps-shadow" />
+      </div>
+      <p className="hero-gps-caption">Locating CSC centres<span>.</span><span>.</span><span>.</span></p>
+    </div>
+  );
+}
+
 function Hero() {
   const reduced = useReducedMotion();
-  const progress = useRef(0);
-  const [ref, inView] = useInView<HTMLElement>({ threshold: 0 });
-  const webgl = useMemo(hasWebGL, []);
+  const [skip] = useState(() => reduced || introPlayed);
+  const [phase, setPhase] = useState<Phase>(skip ? 'done' : 'gps');
+  const [lit, setLit] = useState(skip ? totalPins : 0);
+  const [gps, setGps] = useState<'show' | 'fly' | 'gone'>(skip ? 'gone' : 'show');
+  const innerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<HTMLDivElement>(null);
+  const gpsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const onScroll = () => {
-      const h = ref.current?.offsetHeight ?? 1;
-      progress.current = Math.min(Math.max(window.scrollY / h, 0), 1);
+    if (skip) return;
+    introPlayed = true;
+    const timers: number[] = [];
+    const at = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, ms));
+    at(MAP_AT, () => setPhase('map'));
+    at(FLY_AT, () => {
+      // aim the pin's tip at the home district's dot on the (still centred) map
+      const mark = gpsRef.current, dot = mapRef.current?.querySelector('.tn-pin.is-home .tn-pin-dot');
+      if (mark && dot) {
+        const m = mark.getBoundingClientRect(), d = dot.getBoundingClientRect();
+        mark.style.setProperty('--fx', `${d.left + d.width / 2 - (m.left + m.width / 2)}px`);
+        mark.style.setProperty('--fy', `${d.top + d.height / 2 - (m.top + m.height * (66 / 72))}px`);
+      }
+      setGps('fly');
+    });
+    at(PINS_AT + 250, () => setGps('gone'));
+    for (let i = 1; i <= totalPins; i++) at(PINS_AT + (i - 1) * PIN_STEP, () => setLit(i));
+    at(PARTICLES_AT, () => setPhase('particles'));
+    at(DONE_AT, () => setPhase('done'));
+    return () => timers.forEach(window.clearTimeout);
+  }, [skip]);
+
+  // while the intro plays, offset the map so it sits in the centre of the hero; removing the offset glides it home
+  useLayoutEffect(() => {
+    if (phase === 'done') return;
+    const center = () => {
+      const inner = innerRef.current, map = mapRef.current;
+      if (!inner || !map) return;
+      map.style.setProperty('--dx', `${inner.clientWidth / 2 - (map.offsetLeft + map.offsetWidth / 2)}px`);
+      map.style.setProperty('--dy', `${inner.clientHeight / 2 - (map.offsetTop + map.offsetHeight / 2)}px`);
     };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, [ref]);
+    center();
+    window.addEventListener('resize', center);
+    return () => window.removeEventListener('resize', center);
+  }, [phase]);
 
   return (
-    <section ref={ref} className="hero" aria-labelledby="hero-title">
-      <div className="hero-grid-lines" aria-hidden="true"><i /><i /><i /></div>
-      <div className="hero-stage">
-        {webgl ? (
-          <Suspense fallback={<div className="hero-fallback is-loading" />}>
-            <HeroScene progress={progress} reduced={reduced} active={inView} />
-          </Suspense>
-        ) : <div className="hero-fallback" />}
-      </div>
-      <div className="hero-layer">
-        <p className="hero-eyebrow load-in"><span>Since 1986</span><i />Puliampatti, Erode</p>
-        <h1 id="hero-title">
-          <span className="line"><span>Rural ambition.</span></span>
-          <span className="line"><span><span className="outline">Digital</span> <em>mastery.</em></span></span>
-        </h1>
-        <p className="hero-sub load-in" style={{ animationDelay: '.55s' }}>
-          Hands-on IT and accounting courses — with a dedicated computer for every learner, every session.
-        </p>
-        <div className="hero-actions load-in" style={{ animationDelay: '.7s' }}>
-          <Button to="/courses">Explore courses <Icon name="arrow" size={18} /></Button>
-          <Button to="/#lab" variant="ghost">See the lab <span className="badge-360">360°</span></Button>
+    <section className={`hero phase-${phase}`} aria-labelledby="hero-title">
+      <div ref={innerRef} className="hero-inner">
+        <div ref={mapRef} className="hero-map">
+          {phase !== 'gps' && <TamilNaduMap lit={lit} particles={phase === 'particles' || phase === 'done'} />}
         </div>
-      </div>
-      <div className="hero-foot load-in" style={{ animationDelay: '.9s' }}>
-        <span>ISO 9001:2015 · Govt code 33411 · Tamil &amp; English</span>
-        <span className="scroll-cue"><i />Scroll</span>
+        {gps !== 'gone' && <GpsMark flying={gps === 'fly'} markRef={gpsRef} />}
+
+        <div className="hero-copy">
+          <h1 id="hero-title">
+            <span className="line"><span>Rural</span></span>
+            <span className="line"><span>ambition.</span></span>
+            <span className="line"><span className="outline">Digital</span></span>
+            <span className="line"><span><em>mastery.</em></span></span>
+          </h1>
+          <div className="hero-actions">
+            <Button to="/courses">Explore courses <Icon name="arrow" size={18} /></Button>
+            <Button to="/#lab" variant="ghost">See the lab <span className="badge-360">360°</span></Button>
+          </div>
+          <ul className="sr-only" aria-label="CSC districts">{tnPins.map((pin) => <li key={pin.name}>{pin.name}</li>)}</ul>
+        </div>
       </div>
     </section>
   );
@@ -186,7 +244,7 @@ function Library() {
                 {categories[selectedCourse.category].label}
               </span>
               <h3>{selectedCourse.title}</h3>
-              <div className="book-meta"><span><Icon name="clock" size={15} />{selectedCourse.duration}</span><span>{formatFee(selectedCourse)}</span></div>
+              <div className="book-meta"><span><Icon name="clock" size={15} />{selectedCourse.duration}</span><span>{selectedCourse.code}</span></div>
               <p>{selectedCourse.description}</p>
               <Button to={`/courses/${selectedCourse.id}`} cursor="Open">Open course <Icon name="arrow" size={17} /></Button>
             </div>
@@ -207,6 +265,24 @@ function Library() {
 }
 
 /* ---------- 04 Lab 360 ---------- */
+const labMarquee: { icon: IconName; stat?: string; text: string }[][] = [
+  [
+    { icon: 'monitor', stat: '1:1', text: 'Learner to PC' },
+    { icon: 'cap', stat: '38+', text: 'Years of teaching' },
+    { icon: 'code', stat: '19', text: 'Courses' },
+    { icon: 'clock', stat: '75–450', text: 'Hours of training' },
+    { icon: 'calendar', stat: '4', text: 'Batch timings' },
+  ],
+  [
+    { icon: 'monitor', text: 'Your own workstation' },
+    { icon: 'cloud', text: 'High-speed internet' },
+    { icon: 'shield', text: 'Backup power' },
+    { icon: 'users', text: 'Mentors in Tamil & English' },
+    { icon: 'calendar', text: 'Morning to weekend batches' },
+    { icon: 'award', text: 'ISO 9001:2015 certified' },
+  ],
+];
+
 function Lab() {
   const reduced = useReducedMotion();
   const webgl = useMemo(hasWebGL, []);
@@ -271,21 +347,10 @@ function Lab() {
   return (
     <section id="lab" className="lab">
       <Curtain color="var(--paper)" />
-      <div className="wrap lab-grid">
-        <div className="lab-copy">
-          <SectionIndex n="04" label="Inside the lab" light />
-          <Reveal><h2>Theory is spoken.<br /><em>Mastery is built.</em></h2></Reveal>
-          <Reveal delay={100}><p className="lab-lead">Step inside our Puliampatti lab. Every learner works at their own station, with high-speed internet and backup power — so practice never pauses.</p></Reveal>
-          <ol className="lab-points">
-            {[
-              ['Your own workstation', 'No sharing, no waiting. Every scheduled hour is yours.'],
-              ['Mentors beside you', 'Doubts cleared in the moment, in Tamil or English.'],
-              ['Batches that fit', 'Morning, afternoon, evening and weekends.'],
-            ].map(([title, text], i) => (
-              <Reveal as="li" key={title} delay={160 + i * 90}><span>0{i + 1}</span><p><b>{title}</b>{text}</p></Reveal>
-            ))}
-          </ol>
-        </div>
+      <div className="wrap lab-center">
+        <SectionIndex n="04" label="Inside the lab" light />
+        <Reveal><h2>Theory is spoken.<br /><em>Mastery is built.</em></h2></Reveal>
+        <Reveal delay={100}><p className="lab-lead">Step inside our Puliampatti lab. Every learner works at their own station, with high-speed internet and backup power — so practice never pauses.</p></Reveal>
 
         <Reveal className="pano-wrap" delay={120}>
           <div ref={stageRef} className={`pano-stage ${ready ? 'is-ready' : ''}`} tabIndex={0} onKeyDown={onKey}
@@ -311,82 +376,22 @@ function Lab() {
           </div>
         </Reveal>
       </div>
-    </section>
-  );
-}
 
-/* ---------- 05 Proof ---------- */
-function Proof() {
-  const [active, setActive] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const reduced = useReducedMotion();
-  const count = journeys.length;
-
-  useEffect(() => {
-    if (paused || reduced) return;
-    const id = window.setInterval(() => setActive((a) => (a + 1) % count), 6000);
-    return () => window.clearInterval(id);
-  }, [paused, reduced, count]);
-
-  const stats = [
-    { value: 38, suffix: '+', label: 'Years of teaching', note: 'Since 1986' },
-    { value: 1, suffix: ':1', label: 'Learner to PC', note: 'Every session' },
-    { value: 19, suffix: '', label: 'Courses', note: '75 – 450 hours' },
-    { value: 4, suffix: '', label: 'Batch timings', note: 'Built around you' },
-  ];
-
-  return (
-    <section className="proof">
-      <div className="wrap">
-        <SectionIndex n="05" label="Proof, in numbers" />
-        <div className="stats">
-          {stats.map((s, i) => (
-            <Reveal key={s.label} delay={i * 90} className="stat">
-              <b><Counter value={s.value} suffix={s.suffix} /></b>
-              <span>{s.label}</span>
-              <small>{s.note}</small>
-            </Reveal>
-          ))}
-        </div>
-
-        <div className="journeys" onPointerEnter={() => setPaused(true)} onPointerLeave={() => setPaused(false)}>
-          <div className="journeys-head">
-            <Reveal><h2>Picture your<br /><em>next chapter.</em></h2></Reveal>
-            <Reveal delay={100}>
-              <p>Illustrative learner paths built around the goals students bring to us most often.</p>
-              <div className="carousel-nav">
-                <button type="button" aria-label="Previous journey" onClick={() => setActive((active - 1 + count) % count)}><Icon name="arrow" size={18} className="flip" /></button>
-                <span aria-live="polite">{String(active + 1).padStart(2, '0')} <i /> {String(count).padStart(2, '0')}</span>
-                <button type="button" aria-label="Next journey" onClick={() => setActive((active + 1) % count)}><Icon name="arrow" size={18} /></button>
+      <div className="lab-marquee" aria-label="Lab highlights">
+        {labMarquee.map((row, r) => (
+          <div key={r} className={`marquee-row ${r % 2 ? 'is-reverse' : ''}`}>
+            {[0, 1].map((copy) => (
+              <div key={copy} className="marquee-track" aria-hidden={copy === 1 || undefined}>
+                {[...row, ...row].map((item, i) => (
+                  <span key={i} className="marquee-item">
+                    <i><Icon name={item.icon} size={16} /></i>
+                    {item.stat && <b>{item.stat}</b>}{item.text}
+                  </span>
+                ))}
               </div>
-            </Reveal>
+            ))}
           </div>
-          <div className="spotlight">
-            {journeys.map((j, i) => {
-              let offset = i - active;
-              if (offset > count / 2) offset -= count;
-              if (offset < -count / 2) offset += count;
-              const course = courses.find((c) => c.id === j.courseId)!;
-              const cat = categories[course.category];
-              return (
-                <article key={j.name} className={`journey-card ${offset === 0 ? 'is-active' : ''}`}
-                  style={{ '--o': offset, '--abs': Math.abs(offset) } as StyleVars}
-                  onClick={() => setActive(i)} aria-hidden={offset !== 0}>
-                  <div className="journey-art" style={{ background: cat.color, color: cat.ink }}>
-                    <span className="journey-initial">{j.name[0]}</span>
-                    <small>Illustrative profile</small>
-                  </div>
-                  <div className="journey-body">
-                    <small>{j.role}</small>
-                    <h3>{j.name}</h3>
-                    <p>{j.text}</p>
-                    <Link to={`/courses/${course.id}`} tabIndex={offset === 0 ? 0 : -1}>{course.code} · {course.title} <Icon name="arrowUpRight" size={15} /></Link>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </div>
+        ))}
       </div>
     </section>
   );
@@ -399,7 +404,7 @@ function Faq() {
     <section id="faq" className="faq">
       <div className="wrap faq-grid">
         <div>
-          <SectionIndex n="06" label="Questions" />
+          <SectionIndex n="07" label="Questions" />
           <Reveal><h2>Before you<br /><em>begin.</em></h2></Reveal>
           <Reveal delay={100}><p className="faq-lead">Still unsure? <a href={whatsappFor('Hi, I have a question about courses at CSC Puliampatti.')} target="_blank" rel="noreferrer">Ask us on WhatsApp</a>.</p></Reveal>
         </div>
@@ -448,7 +453,8 @@ export function Home() {
       <Founder />
       <Library />
       <Lab />
-      <Proof />
+      <WhyRoadmap />
+      <ReviewDeck />
       <Faq />
       <Cta />
     </main>
