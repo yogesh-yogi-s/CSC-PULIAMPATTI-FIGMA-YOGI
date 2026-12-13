@@ -13,21 +13,32 @@ export function SlidingTabs<T extends string>({ items, active, onChange, label, 
   const [hover, setHover] = useState<T | null>(null);
 
   useLayoutEffect(() => {
+    let activeEffect = true;
     const measure = () => {
+      if (!activeEffect) return;
       const el = wrap.current?.querySelector<HTMLElement>(`[data-id="${hover ?? active}"]`);
       if (el) setPill({ left: el.offsetLeft, width: el.offsetWidth });
     };
     measure();
     window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
+    const ro = wrap.current ? new ResizeObserver(measure) : null;
+    if (wrap.current && ro) ro.observe(wrap.current);
+    document.fonts?.ready.then(measure);
+    return () => {
+      activeEffect = false;
+      window.removeEventListener('resize', measure);
+      ro?.disconnect();
+    };
   }, [active, hover, items.length]);
 
   return (
     <div ref={wrap} role="tablist" aria-label={label} className={`tabs ${className}`} onPointerLeave={() => setHover(null)}>
-      <span className="tabs-pill" style={{ transform: `translateX(${pill.left}px)`, width: pill.width }} />
+      <span className="tabs-pill" style={{ transform: `translate3d(${pill.left}px, 0, 0) scaleX(${pill.width / 100})` }} />
       {items.map((item) => (
         <button key={item.id} type="button" role="tab" data-id={item.id} aria-selected={active === item.id}
-          className={active === item.id ? 'is-active' : ''} onPointerEnter={() => setHover(item.id)} onClick={() => onChange(item.id)}>
+          className={active === item.id ? 'is-active' : ''}
+          onPointerEnter={(e) => { if (e.pointerType !== 'touch') setHover(item.id); }}
+          onClick={() => onChange(item.id)}>
           {item.color && <i style={{ background: item.color }} />}
           {item.label}
         </button>

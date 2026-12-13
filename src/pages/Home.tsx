@@ -2,7 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { Link, useNavigate } from 'react-router';
 import { courses, type CourseCategory } from '../data/courses';
 import { branchHeads, categories, categoryOrder, contact, faqs, founder, whatsappFor } from '../data/site';
-import { hasWebGL, useInView, useReducedMotion, useTitle } from '../lib/hooks';
+import { hasWebGL, useInView, useMediaQuery, useReducedMotion, useTitle } from '../lib/hooks';
+import { useIntro } from '../lib/intro';
 import { Button } from '../components/Button';
 import { Icon, type IconName } from '../components/Icon';
 import { Curtain, Reveal, Tilt, WordReveal } from '../components/Motion';
@@ -11,6 +12,7 @@ import { TamilNaduMap } from '../components/TamilNaduMap';
 import { tnPins } from '../data/tnMap';
 import { WhyRoadmap } from '../components/WhyRoadmap';
 import { ReviewDeck } from '../components/ReviewDeck';
+import { LocateUs } from '../components/LocateUs';
 import type { ShelfRow } from '../components/three/Bookshelf';
 import type { PanoControl } from '../components/three/LabPanorama';
 
@@ -23,17 +25,15 @@ function SectionIndex({ n, label, light = false }: { n: string; label: string; l
 
 /* ---------- 01 Hero ---------- */
 const totalPins = tnPins.length;
-// intro timeline (ms): GPS pin → map draws in the centre → districts link one by one → particles → content
-const MAP_AT = 1100;           // map starts drawing behind the landed GPS pin
-const FLY_AT = 2100;           // GPS pin has been fully visible for 1s, then flies into the map
-const PINS_AT = FLY_AT + 800;  // ...and lands on Puliampatti as the home pin lights
-const PIN_STEP = 75;
-const PARTICLES_AT = PINS_AT + (totalPins - 1) * PIN_STEP + 650;
-const DONE_AT = PARTICLES_AT + 1300;
-// play the full landing sequence once per page load, not on every client-side return to Home
-let introPlayed = false;
+// intro timeline (ms): GPS pin drops -> map draws centered -> GPS flies to Puliampatti -> districts cascade -> map glides to destination -> reveal UI
+const MAP_AT = 1350;           // map starts drawing behind the landed GPS pin
+const FLY_AT = 2750;           // GPS pin flies onto Puliampatti on the centered map
+const PINS_AT = FLY_AT + 900;  // ...and lands as the home pin lights
+const PIN_STEP = 85;           // slower cascade across all 38 districts (~3.15s)
+const SETTLE_AT = PINS_AT + (totalPins - 1) * PIN_STEP + 300;
+const DONE_FALLBACK_AT = SETTLE_AT + 1700;
 
-type Phase = 'gps' | 'map' | 'particles' | 'done';
+type Phase = 'gps' | 'map' | 'settling' | 'done';
 
 function GpsMark({ flying, markRef }: { flying: boolean; markRef: RefObject<HTMLDivElement | null> }) {
   return (
@@ -53,18 +53,37 @@ function GpsMark({ flying, markRef }: { flying: boolean; markRef: RefObject<HTML
 }
 
 function Hero() {
+  const { introDone, completeIntro } = useIntro();
   const reduced = useReducedMotion();
-  const [skip] = useState(() => reduced || introPlayed);
-  const [phase, setPhase] = useState<Phase>(skip ? 'done' : 'gps');
-  const [lit, setLit] = useState(skip ? totalPins : 0);
-  const [gps, setGps] = useState<'show' | 'fly' | 'gone'>(skip ? 'gone' : 'show');
+  const isMobile = useMediaQuery('(max-width: 760px)');
+  const immediate = introDone || reduced;
+  const [phase, setPhase] = useState<Phase>(() => (immediate ? 'done' : 'gps'));
+  const [lit, setLit] = useState(() => (immediate ? totalPins : 0));
+  const [gps, setGps] = useState<'show' | 'fly' | 'gone'>(immediate ? 'gone' : 'show');
   const innerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<HTMLDivElement>(null);
   const gpsRef = useRef<HTMLDivElement>(null);
+  const finishedRef = useRef(immediate);
+
+  const finishIntro = useCallback(() => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    setLit(totalPins);
+    setPhase('done');
+    setGps('gone');
+    completeIntro();
+  }, [completeIntro]);
 
   useEffect(() => {
-    if (skip) return;
-    introPlayed = true;
+    if (!immediate) return;
+    finishedRef.current = true;
+    setPhase('done');
+    setLit(totalPins);
+    setGps('gone');
+  }, [immediate]);
+
+  useEffect(() => {
+    if (immediate) return;
     const timers: number[] = [];
     const at = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, ms));
     at(MAP_AT, () => setPhase('map'));
@@ -78,16 +97,18 @@ function Hero() {
       }
       setGps('fly');
     });
-    at(PINS_AT + 250, () => setGps('gone'));
-    for (let i = 1; i <= totalPins; i++) at(PINS_AT + (i - 1) * PIN_STEP, () => setLit(i));
-    at(PARTICLES_AT, () => setPhase('particles'));
-    at(DONE_AT, () => setPhase('done'));
+    at(PINS_AT + 300, () => setGps('gone'));
+    for (let i = 1; i <= totalPins; i++) {
+      at(PINS_AT + (i - 1) * PIN_STEP, () => setLit(i));
+    }
+    at(SETTLE_AT, () => setPhase('settling'));
+    at(DONE_FALLBACK_AT, finishIntro);
     return () => timers.forEach(window.clearTimeout);
-  }, [skip]);
+  }, [immediate, finishIntro]);
 
-  // while the intro plays, offset the map so it sits in the centre of the hero; removing the offset glides it home
+  // while gps/map draw, offset the map so it sits centered in the hero; settling removes the offset to glide home
   useLayoutEffect(() => {
-    if (phase === 'done') return;
+    if (phase !== 'gps' && phase !== 'map') return;
     const center = () => {
       const inner = innerRef.current, map = mapRef.current;
       if (!inner || !map) return;
@@ -102,12 +123,27 @@ function Hero() {
   return (
     <section className={`hero phase-${phase}`} aria-labelledby="hero-title">
       <div ref={innerRef} className="hero-inner">
-        <div ref={mapRef} className="hero-map">
-          {phase !== 'gps' && <TamilNaduMap lit={lit} particles={phase === 'particles' || phase === 'done'} />}
+        <div
+          ref={mapRef}
+          className="hero-map"
+          onTransitionEnd={(e) => {
+            if (phase !== 'settling') return;
+            if (e.target === mapRef.current && e.propertyName === 'transform') {
+              finishIntro();
+            }
+          }}
+        >
+          {phase !== 'gps' && (
+            <TamilNaduMap
+              lit={lit}
+              particles={!isMobile && !reduced && phase === 'done'}
+              shortLabels={isMobile}
+            />
+          )}
         </div>
         {gps !== 'gone' && <GpsMark flying={gps === 'fly'} markRef={gpsRef} />}
 
-        <div className="hero-copy">
+        <div className="hero-copy" inert={!introDone}>
           <h1 id="hero-title">
             <span className="line"><span>Rural</span></span>
             <span className="line"><span>ambition.</span></span>
@@ -286,6 +322,7 @@ const labMarquee: { icon: IconName; stat?: string; text: string }[][] = [
 function Lab() {
   const reduced = useReducedMotion();
   const webgl = useMemo(hasWebGL, []);
+  const [labRef, labLive] = useInView<HTMLElement>({ threshold: 0 });
   const [stageRef, inView] = useInView<HTMLDivElement>({ threshold: 0 });
   const [swinging, setSwinging] = useState(!reduced);
   const [ready, setReady] = useState(false);
@@ -345,7 +382,7 @@ function Lab() {
   };
 
   return (
-    <section id="lab" className="lab">
+    <section ref={labRef} id="lab" className={`lab ${labLive ? 'is-live' : ''}`}>
       <Curtain color="var(--paper)" />
       <div className="wrap lab-center">
         <SectionIndex n="04" label="Inside the lab" light />
@@ -424,8 +461,9 @@ function Faq() {
 }
 
 function Cta() {
+  const [ctaRef, ctaLive] = useInView<HTMLElement>({ threshold: 0 });
   return (
-    <section className="cta" id="contact">
+    <section ref={ctaRef} className={`cta ${ctaLive ? 'is-live' : ''}`} id="contact">
       <div className="cta-panel">
         <div className="cta-rings" aria-hidden="true"><i /><i /><i /></div>
         <Reveal className="cta-copy">
@@ -446,17 +484,21 @@ function Cta() {
 }
 
 export function Home() {
+  const { introDone } = useIntro();
   useTitle('CSC Computer Education · Puliampatti');
   return (
     <main>
       <Hero />
-      <Founder />
-      <Library />
-      <Lab />
-      <WhyRoadmap />
-      <ReviewDeck />
-      <Faq />
-      <Cta />
+      <div className="post-hero" inert={!introDone}>
+        <Founder />
+        <Library />
+        <Lab />
+        <WhyRoadmap />
+        <ReviewDeck />
+        <Faq />
+        <Cta />
+        <LocateUs />
+      </div>
     </main>
   );
 }

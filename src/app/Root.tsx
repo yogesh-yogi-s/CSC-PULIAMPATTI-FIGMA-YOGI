@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router';
 import { Cursor } from '../components/Cursor';
 import { Footer } from '../components/Footer';
 import { Nav } from '../components/Nav';
+import { IntroProvider, useIntro } from '../lib/intro';
 
 function ScrollManager() {
   const { pathname, hash } = useLocation();
@@ -24,15 +25,24 @@ function ScrollManager() {
   return null;
 }
 
-export function Root() {
+function AppShell() {
+  const { introDone } = useIntro();
   return (
-    <>
+    <div className="app-shell" data-intro={introDone ? 'done' : 'active'}>
       <ScrollManager />
       <Cursor />
       <div className="grain" aria-hidden="true" />
       <Nav />
       <Outlet />
       <Footer />
-    </>
+    </div>
+  );
+}
+
+export function Root() {
+  return (
+    <IntroProvider>
+      <AppShell />
+    </IntroProvider>
   );
 }

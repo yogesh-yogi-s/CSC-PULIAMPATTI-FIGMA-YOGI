@@ -162,7 +162,7 @@ export default function Bookshelf({ rows, hoveredId, selectedId, highlight, acti
   const fitHeight = rows.length * SHELF_GAP + 0.6;
 
   return (
-    <Canvas dpr={[1, 1.5]} camera={{ position: [0, 0.15, 7], fov: 32 }} frameloop={active ? 'always' : 'never'}
+    <Canvas dpr={[1, Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 2)]} camera={{ position: [0, 0.15, 7], fov: 32 }} frameloop={active ? 'always' : 'never'}
       onPointerMissed={() => onSelect(null)} gl={{ antialias: true, alpha: true }}
       style={{ cursor: hoveredId ? 'pointer' : 'grab' }}>
       <ambientLight intensity={0.7} />

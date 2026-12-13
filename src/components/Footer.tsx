@@ -1,13 +1,17 @@
 import { Link } from 'react-router';
+import cscLogo from '../../logoCSC (1).webp';
 import { contact } from '../data/site';
+import { useIntro } from '../lib/intro';
+import { FooterMark } from './FooterMark';
 
 export function Footer() {
+  const { introDone } = useIntro();
   return (
-    <footer className="site-footer">
-      <div className="footer-mark" aria-hidden="true">CSC</div>
+    <footer className="site-footer" inert={!introDone}>
+      <FooterMark text="CSC" />
       <div className="footer-grid">
         <div className="footer-brand">
-          <img src="/logoCSC" alt="CSC Computer Education" width={88} height={52} />
+          <img src={cscLogo} alt="CSC Computer Education" width={380} height={204} loading="lazy" decoding="async" />
           <p>Practical computer education for ambitious learners in Puliampatti, since 1986.</p>
         </div>
         <div>

@@ -12,6 +12,24 @@ export function Reveal({ children, className = '', delay = 0, as: Tag = 'div' }:
   );
 }
 
+/** Kinetic split-line mask typography: each line translates out of an overflow-hidden mask with exponential ease-out. */
+export function SplitLines({ lines, className = '', as: Tag = 'div', id }: {
+  lines: ReactNode[]; className?: string; as?: ElementType; id?: string;
+}) {
+  const [ref, inView] = useInView<HTMLDivElement>({ once: true, threshold: 0.15 });
+  return (
+    <Tag ref={ref} id={id} className={`split-lines ${inView ? 'is-visible' : ''} ${className}`}>
+      {lines.map((line, i) => (
+        <span className="line-mask" key={i}>
+          <span className="line-inner" style={{ '--i': i } as CSSProperties}>
+            {line}
+          </span>
+        </span>
+      ))}
+    </Tag>
+  );
+}
+
 /** Splits text into words that rise in one after another once visible. */
 export function WordReveal({ text, className = '', emphasisFrom }: { text: string; className?: string; emphasisFrom?: number }) {
   const [ref, inView] = useInView<HTMLSpanElement>({ once: true, threshold: 0.3 });

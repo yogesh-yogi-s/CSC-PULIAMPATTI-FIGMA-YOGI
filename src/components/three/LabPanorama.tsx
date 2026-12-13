@@ -2,6 +2,7 @@ import { Suspense, useEffect, useRef, type MutableRefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
+import { useReducedMotion } from '../../lib/hooks';
 
 export type PanoControl = {
   yaw: number; pitch: number; vYaw: number; vPitch: number;
@@ -61,15 +62,16 @@ function CameraRig({ control, swinging }: { control: MutableRefObject<PanoContro
 export default function LabPanorama({ control, swinging, active, onReady }: {
   control: MutableRefObject<PanoControl>; swinging: boolean; active: boolean; onReady: () => void;
 }) {
+  const reduced = useReducedMotion();
   const ready = useRef(onReady);
   ready.current = onReady;
   return (
-    <Canvas dpr={[1, 1.5]} camera={{ position: [0, 0, 0.01], fov: 75 }} frameloop={active ? 'always' : 'never'}
+    <Canvas dpr={[1, Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 2)]} camera={{ position: [0, 0, 0.01], fov: 75 }} frameloop={active ? 'always' : 'never'}
       gl={{ antialias: true }}>
       <Suspense fallback={null}>
         <Sphere onReady={() => ready.current()} />
       </Suspense>
-      <CameraRig control={control} swinging={swinging} />
+      <CameraRig control={control} swinging={swinging && !reduced} />
     </Canvas>
   );
 }

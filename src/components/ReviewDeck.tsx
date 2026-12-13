@@ -23,15 +23,14 @@ function Stars({ rating }: { rating: number }) {
   );
 }
 
-/** Places every card around the (fractional) active position `p`: centre card sharp, side cards angled, blurred and faded. */
-function paintFlow(cards: (HTMLElement | null)[], p: number) {
+/** Places every card around the (fractional) active position `p`: centre card sharp, side cards angled and faded. */
+function paintFlow(cards: (HTMLElement | null)[], p: number, cardWidth: number) {
+  const w = cardWidth || 340;
   cards.forEach((card, i) => {
     if (!card) return;
     const o = i - p, d = Math.abs(o), s = Math.sign(o), a = Math.min(d, 1);
-    const w = card.offsetWidth;
     const x = s * (a * w * 0.74 + Math.max(d - 1, 0) * w * 0.2);
     card.style.transform = `translate3d(${x}px, 0, ${-a * 180}px) rotateY(${-s * a * 42}deg) scale(${1 - a * 0.06})`;
-    card.style.filter = `blur(${(a * 4 + Math.max(d - 1, 0) * 2).toFixed(2)}px) brightness(${1 - a * 0.18})`;
     card.style.opacity = `${Math.max(1 - Math.max(d - 0.4, 0) * 0.42, 0)}`;
     card.style.zIndex = `${100 - Math.round(d * 10)}`;
   });
@@ -42,6 +41,8 @@ export function ReviewDeck() {
   const reduced = useReducedMotion();
   const sectionRef = useRef<HTMLElement>(null);
   const cardRefs = useRef<(HTMLElement | null)[]>([]);
+  const metricsRef = useRef({ sectionDocTop: 0, travel: 1, cardWidth: 340 });
+  const [inView, setInView] = useState(false);
   const [active, setActive] = useState(0);
 
   // jump to a card: scroll to its point in the pinned section (or set it directly when motion is reduced)
@@ -49,42 +50,106 @@ export function ReviewDeck() {
     const idx = Math.min(Math.max(i, 0), count - 1);
     const section = sectionRef.current;
     if (reduced || !section) { setActive(idx); return; }
-    const travel = section.offsetHeight - window.innerHeight;
-    const top = section.getBoundingClientRect().top + window.scrollY;
-    window.scrollTo({ top: top + (travel * idx) / (count - 1) + 2, behavior: 'smooth' });
+    const { sectionDocTop, travel } = metricsRef.current;
+    window.scrollTo({ top: sectionDocTop + (travel * idx) / (count - 1) + 2, behavior: 'smooth' });
   }, [reduced]);
 
   useEffect(() => {
-    if (reduced) { paintFlow(cardRefs.current, active); return; }
+    if (!reduced) return;
+    const w = cardRefs.current[0]?.offsetWidth || 340;
+    metricsRef.current.cardWidth = w;
+    paintFlow(cardRefs.current, active, w);
   }, [reduced, active]);
 
   useEffect(() => {
     if (reduced) return;
     const section = sectionRef.current;
     if (!section) return;
+    let activeEffect = true;
+    let isVisible = false;
     let target = 0, current = -1, frame = 0, last = -1;
+
+    const measure = () => {
+      if (!activeEffect) return;
+      const rect = section.getBoundingClientRect();
+      metricsRef.current = {
+        sectionDocTop: rect.top + window.scrollY,
+        travel: Math.max(section.offsetHeight - window.innerHeight, 1),
+        cardWidth: cardRefs.current[0]?.offsetWidth || 340,
+      };
+    };
+
     const readTarget = () => {
-      const travel = Math.max(section.offsetHeight - window.innerHeight, 1);
-      const progress = Math.min(Math.max(-section.getBoundingClientRect().top / travel, 0), 1);
+      const { sectionDocTop, travel } = metricsRef.current;
+      const progress = Math.min(Math.max((window.scrollY - sectionDocTop) / travel, 0), 1);
       target = progress * (count - 1);
     };
+
     const render = () => {
       frame = 0;
+      if (!isVisible) return;
       current = current < 0 ? target : current + (target - current) * FOLLOW;
       if (Math.abs(target - current) < 0.001) current = target;
-      paintFlow(cardRefs.current, current);
+      paintFlow(cardRefs.current, current, metricsRef.current.cardWidth);
       const idx = Math.round(current);
       if (idx !== last) { last = idx; setActive(idx); }
       if (current !== target) frame = requestAnimationFrame(render);
     };
-    const onScroll = () => { readTarget(); if (!frame) frame = requestAnimationFrame(render); };
-    onScroll();
+
+    const onScroll = () => {
+      if (!isVisible) return;
+      readTarget();
+      if (!frame) frame = requestAnimationFrame(render);
+    };
+
+    const onResize = () => {
+      measure();
+      readTarget();
+      if (isVisible) {
+        onScroll();
+      } else {
+        paintFlow(cardRefs.current, current < 0 ? target : current, metricsRef.current.cardWidth);
+      }
+    };
+
+    measure();
+    readTarget();
+    current = target;
+    paintFlow(cardRefs.current, current, metricsRef.current.cardWidth);
+
+    const ro = new ResizeObserver(onResize);
+    ro.observe(section);
+    if (cardRefs.current[0]) ro.observe(cardRefs.current[0]);
+
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        const nextVisible = entry.isIntersecting;
+        isVisible = nextVisible;
+        setInView(nextVisible);
+        if (nextVisible) {
+          measure();
+          onScroll();
+        } else {
+          cancelAnimationFrame(frame);
+          frame = 0;
+        }
+      },
+      { rootMargin: '200px 0px' },
+    );
+    io.observe(section);
+
+    document.fonts?.ready.then(onResize);
+    window.addEventListener('load', onResize);
+    window.addEventListener('resize', onResize);
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
     return () => {
+      activeEffect = false;
       cancelAnimationFrame(frame);
+      io.disconnect();
+      ro.disconnect();
+      window.removeEventListener('load', onResize);
+      window.removeEventListener('resize', onResize);
       window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
     };
   }, [reduced]);
 
@@ -94,7 +159,7 @@ export function ReviewDeck() {
   };
 
   return (
-    <section ref={sectionRef} id="reviews" className={`reviews ${reduced ? 'is-static' : ''}`}
+    <section ref={sectionRef} id="reviews" className={`reviews ${inView ? 'is-in-view' : ''} ${reduced ? 'is-static' : ''}`}
       style={{ '--cards': count } as CSSProperties} aria-labelledby="reviews-title">
       <div className="reviews-pin">
         <header className="reviews-head wrap">

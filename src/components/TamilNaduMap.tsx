@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, type CSSProperties } from 'react';
 import { TN_VIEWBOX, tnDistricts, tnPins } from '../data/tnMap';
+import { useInView } from '../lib/hooks';
 
 const { w: VW, h: VH } = TN_VIEWBOX;
 const viewBox = `0 0 ${VW} ${VH}`;
@@ -63,7 +64,7 @@ function ParticleField({ active }: { active: boolean }) {
     const octx = off.getContext('2d')!;
     tnDistricts.forEach((d) => octx.fill(new Path2D(d.d)));
     const alpha = octx.getImageData(0, 0, VW, VH).data;
-    const gap = 10.5;
+    const gap = 6.5;
     const pts: number[] = [];
     for (let row = 0, y = gap / 2; y < VH; y += gap * 0.866, row++) {
       for (let x = gap / 2 + (row % 2 ? gap / 2 : 0); x < VW; x += gap) {
@@ -73,80 +74,127 @@ function ParticleField({ active }: { active: boolean }) {
     const n = pts.length / 2;
     const hx = new Float32Array(n), hy = new Float32Array(n), x = new Float32Array(n), y = new Float32Array(n);
     const vx = new Float32Array(n), vy = new Float32Array(n), delay = new Float32Array(n);
+    const flowDuration = 950;
+    let maxDelay = 0;
     for (let i = 0; i < n; i++) {
       hx[i] = pts[i * 2]; hy[i] = pts[i * 2 + 1];
-      x[i] = hx[i] + (Math.random() - 0.5) * 46;
-      y[i] = hy[i] + (Math.random() - 0.5) * 46 - 12;
-      delay[i] = Math.hypot(hx[i] - home.x, hy[i] - home.y) * 1.05 + Math.random() * 160;
+      x[i] = hx[i] + (Math.random() - 0.5) * 64;
+      y[i] = hy[i] + (Math.random() - 0.5) * 64 - 16;
+      delay[i] = Math.hypot(hx[i] - home.x, hy[i] - home.y) * 2.1 + Math.random() * 340;
+      if (delay[i] > maxDelay) maxDelay = delay[i];
     }
 
     let scale = 1, ox = 0, oy = 0, dpr = 1;
-    const resize = () => {
-      const r = wrap.getBoundingClientRect();
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(r.width * dpr);
-      canvas.height = Math.round(r.height * dpr);
-      scale = Math.min(r.width / VW, r.height / VH);
-      ox = (r.width - VW * scale) / 2;
-      oy = (r.height - VH * scale) / 2;
-    };
-    resize();
-    const ro = new ResizeObserver(resize);
-    ro.observe(wrap);
-
+    let rect = wrap.getBoundingClientRect();
     const mouse = { x: -1e4, y: -1e4 };
-    const move = (e: PointerEvent) => {
-      const r = wrap.getBoundingClientRect();
-      mouse.x = (e.clientX - r.left - ox) / scale;
-      mouse.y = (e.clientY - r.top - oy) / scale;
-    };
-    const leave = () => { mouse.x = -1e4; mouse.y = -1e4; };
-    wrap.addEventListener('pointermove', move);
-    wrap.addEventListener('pointerleave', leave);
-
+    let pointerActive = false;
     let frame = 0;
     let visible = true;
     const R = 96, R2 = R * R;
+
     const draw = (now: number) => {
-      frame = requestAnimationFrame(draw);
+      frame = 0;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      if (startRef.current === null) return;
+      if (startRef.current === null) {
+        if (visible) frame = requestAnimationFrame(draw);
+        return;
+      }
       const t = now - startRef.current;
       ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
       const calm = new Path2D(), lit = new Path2D();
+      let settled = t > maxDelay + flowDuration;
       for (let i = 0; i < n; i++) {
-        const a = Math.min(Math.max((t - delay[i]) / 520, 0), 1);
-        if (a <= 0) continue;
+        const a = Math.min(Math.max((t - delay[i]) / flowDuration, 0), 1);
+        if (a <= 0) {
+          settled = false;
+          continue;
+        }
         const dx = x[i] - mouse.x, dy = y[i] - mouse.y, d2 = dx * dx + dy * dy;
         if (d2 < R2 && d2 > 0.01) {
-          const d = Math.sqrt(d2), f = (1 - d / R) ** 2 * 7;
+          const d = Math.sqrt(d2), f = (1 - d / R) ** 2 * 5.2;
           vx[i] += (dx / d) * f; vy[i] += (dy / d) * f;
         }
-        vx[i] = (vx[i] + (hx[i] - x[i]) * 0.055) * 0.84;
-        vy[i] = (vy[i] + (hy[i] - y[i]) * 0.055) * 0.84;
+        vx[i] = (vx[i] + (hx[i] - x[i]) * 0.032) * 0.88;
+        vy[i] = (vy[i] + (hy[i] - y[i]) * 0.032) * 0.88;
         x[i] += vx[i]; y[i] += vy[i];
-        const r = 2.3 * (1 - (1 - a) ** 3);
+        if (
+          settled &&
+          (Math.abs(vx[i]) > 0.01 ||
+            Math.abs(vy[i]) > 0.01 ||
+            (!pointerActive && (Math.abs(x[i] - hx[i]) > 0.05 || Math.abs(y[i] - hy[i]) > 0.05)))
+        ) {
+          settled = false;
+        }
+        const r = 1.38 * (1 - (1 - a) ** 3);
         const target = Math.abs(x[i] - hx[i]) + Math.abs(y[i] - hy[i]) > 3 ? lit : calm;
         target.moveTo(x[i] + r, y[i]);
         target.arc(x[i], y[i], r, 0, Math.PI * 2);
       }
-      ctx.fillStyle = 'rgba(20, 22, 27, 0.4)';
+      ctx.fillStyle = 'rgba(20, 22, 27, 0.42)';
       ctx.fill(calm);
       ctx.fillStyle = '#2254f4';
       ctx.fill(lit);
+      if (visible && !settled) {
+        frame = requestAnimationFrame(draw);
+      }
     };
+
+    const ensureLoop = () => {
+      if (visible && frame === 0) frame = requestAnimationFrame(draw);
+    };
+
+    const updateRect = () => {
+      rect = wrap.getBoundingClientRect();
+    };
+    const resize = () => {
+      updateRect();
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      scale = Math.min(rect.width / VW, rect.height / VH);
+      ox = (rect.width - VW * scale) / 2;
+      oy = (rect.height - VH * scale) / 2;
+      ensureLoop();
+    };
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(wrap);
+    window.addEventListener('scroll', updateRect, { passive: true });
+
+    const move = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      mouse.x = (e.clientX - rect.left - ox) / scale;
+      mouse.y = (e.clientY - rect.top - oy) / scale;
+      pointerActive = true;
+      ensureLoop();
+    };
+    const leave = () => {
+      mouse.x = -1e4;
+      mouse.y = -1e4;
+      pointerActive = false;
+      ensureLoop();
+    };
+    wrap.addEventListener('pointermove', move);
+    wrap.addEventListener('pointerleave', leave);
+
     const io = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
-      cancelAnimationFrame(frame);
-      if (visible) frame = requestAnimationFrame(draw);
+      if (visible) {
+        updateRect();
+        ensureLoop();
+      } else if (frame !== 0) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
     });
     io.observe(wrap);
 
     return () => {
-      cancelAnimationFrame(frame);
+      if (frame !== 0) cancelAnimationFrame(frame);
       io.disconnect();
       ro.disconnect();
+      window.removeEventListener('scroll', updateRect);
       wrap.removeEventListener('pointermove', move);
       wrap.removeEventListener('pointerleave', leave);
     };
@@ -159,14 +207,23 @@ function ParticleField({ active }: { active: boolean }) {
  * Tamil Nadu district map. `lit` pins (ordered outward from Puliampatti) link in one by one;
  * with `particles` the solid map dissolves into an interactive dot field.
  */
-export function TamilNaduMap({ lit, particles }: { lit: number; particles: boolean }) {
+export function TamilNaduMap({
+  lit,
+  particles,
+  shortLabels = false,
+}: {
+  lit: number;
+  particles: boolean;
+  shortLabels?: boolean;
+}) {
+  const [wrapRef, inView] = useInView<HTMLDivElement>({ threshold: 0 });
   const radius = lit > 0 ? reach[lit - 1] + 60 : 0;
   const halo = { transform: `translate(${home.x}px, ${home.y}px) scale(${radius})` };
   return (
-    <div className={`tn-wrap ${particles ? 'is-particles' : ''}`} role="img"
+    <div ref={wrapRef} className={`tn-wrap ${inView ? 'is-in-view' : ''} ${particles ? 'is-particles' : ''} ${shortLabels ? 'is-short-labels' : ''}`.trim()} role="img"
       aria-label={`Map of Tamil Nadu with CSC centres in ${lit} of ${tnPins.length} districts`}>
       <Land />
-      <ParticleField active={particles} />
+      {particles && <ParticleField active={particles} />}
       <svg className="tn-overlay" viewBox={viewBox} aria-hidden="true">
         <defs>
           <radialGradient id="tn-halo">
@@ -202,14 +259,13 @@ export function TamilNaduMap({ lit, particles }: { lit: number; particles: boole
                 <circle className="tn-pin-ring" r="7" />
                 <circle className="tn-pin-ring late" r="7" />
                 <circle className="tn-pin-dot" r={i === 0 ? 8 : 6} />
-                {i === 0 ? (
+                {i === 0 && (
                   <g className="tn-home-tag">
                     <rect x="-44" y="16" width="196" height="30" rx="15" />
                     <text x="54" y="35.5" textAnchor="middle">PULIAMPATTI · ERODE</text>
                   </g>
-                ) : (
-                  <text className="tn-pin-label" x={lx} y={ly} textAnchor={anchor}>{p.name}</text>
                 )}
+                <text className="tn-pin-label" x={lx} y={ly} textAnchor={anchor}>{shortLabels ? p.short : p.name}</text>
               </g>
             );
           })}

@@ -22,6 +22,9 @@ export const contact = {
   email: 'kinginstitutecsc@gmail.com',
   address: 'Bala Gokulam Complex, 170 Sathy Main Rd, Puliampatti, Tamil Nadu 638459',
   map: 'https://www.google.com/maps?q=PULIAMPATTI%20CSC%20COMPUTER%20EDUCATION%20CENTRE',
+  mapShare: 'https://share.google/fGeYC6wuyrpaS3KkR',
+  mapEmbed: 'https://maps.google.com/maps?q=PULIAMPATTI+CSC+COMPUTER+EDUCATION+CENTRE&t=&z=16&ie=UTF8&iwloc=&output=embed',
+  directions: 'https://www.google.com/maps/dir/?api=1&destination=PULIAMPATTI+CSC+COMPUTER+EDUCATION+CENTRE,+Bala+Gokulam+Complex,+170+Sathy+Main+Rd,+Puliampatti,+Tamil+Nadu+638459',
   hours: 'Mon–Sat · 8:30 AM – 7:30 PM',
 };
 
