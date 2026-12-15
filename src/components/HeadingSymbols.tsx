@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
+import { useInView } from '../lib/hooks';
 
 function SymbolWord({ text, children }: { text: string; children: ReactNode }) {
+  const [ref, inView] = useInView<HTMLSpanElement>({ threshold: 0 });
   return (
-    <span className="h-word">
+    <span ref={ref} className={`h-word${inView ? ' is-sym-live' : ''}`}>
       <span className="sr-only">{text}</span>
       <span className="h-word-vis" aria-hidden="true">
         {children}

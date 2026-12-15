@@ -74,15 +74,29 @@ function ParticleField({ active }: { active: boolean }) {
     const n = pts.length / 2;
     const hx = new Float32Array(n), hy = new Float32Array(n), x = new Float32Array(n), y = new Float32Array(n);
     const vx = new Float32Array(n), vy = new Float32Array(n), delay = new Float32Array(n);
+    const baked = new Uint8Array(n);
     const flowDuration = 950;
     let maxDelay = 0;
+    // spatial grid buckets (6x7 cells) so mouse interaction only scans local neighbors instead of 10k dots
+    const COLS = 6, ROWS = 7;
+    const cellW = VW / COLS, cellH = VH / ROWS;
+    const buckets: number[][] = Array.from({ length: COLS * ROWS }, () => []);
     for (let i = 0; i < n; i++) {
       hx[i] = pts[i * 2]; hy[i] = pts[i * 2 + 1];
       x[i] = hx[i] + (Math.random() - 0.5) * 64;
       y[i] = hy[i] + (Math.random() - 0.5) * 64 - 16;
       delay[i] = Math.hypot(hx[i] - home.x, hy[i] - home.y) * 2.1 + Math.random() * 340;
       if (delay[i] > maxDelay) maxDelay = delay[i];
+      const cx = Math.min(COLS - 1, Math.max(0, Math.floor(hx[i] / cellW)));
+      const cy = Math.min(ROWS - 1, Math.max(0, Math.floor(hy[i] / cellH)));
+      buckets[cy * COLS + cx].push(i);
     }
+
+    const arrivedCanvas = document.createElement('canvas');
+    const arrivedCtx = arrivedCanvas.getContext('2d')!;
+    const homeCanvas = document.createElement('canvas');
+    const homeCtx = homeCanvas.getContext('2d')!;
+    let waveComplete = false;
 
     let scale = 1, ox = 0, oy = 0, dpr = 1;
     let rect = wrap.getBoundingClientRect();
@@ -91,6 +105,37 @@ function ParticleField({ active }: { active: boolean }) {
     let frame = 0;
     let visible = true;
     const R = 96, R2 = R * R;
+
+    const rebakeCanvases = () => {
+      arrivedCanvas.width = canvas.width;
+      arrivedCanvas.height = canvas.height;
+      arrivedCtx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
+      arrivedCtx.fillStyle = 'rgba(20, 22, 27, 0.42)';
+      const arrivedPath = new Path2D();
+      let anyArrived = false;
+      for (let i = 0; i < n; i++) {
+        if (baked[i]) {
+          arrivedPath.moveTo(hx[i] + 1.38, hy[i]);
+          arrivedPath.arc(hx[i], hy[i], 1.38, 0, Math.PI * 2);
+          anyArrived = true;
+        }
+      }
+      if (anyArrived) arrivedCtx.fill(arrivedPath);
+
+      homeCanvas.width = canvas.width;
+      homeCanvas.height = canvas.height;
+      homeCtx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
+      homeCtx.fillStyle = 'rgba(20, 22, 27, 0.42)';
+      const homePath = new Path2D();
+      for (let i = 0; i < n; i++) {
+        homePath.moveTo(hx[i] + 1.38, hy[i]);
+        homePath.arc(hx[i], hy[i], 1.38, 0, Math.PI * 2);
+      }
+      homeCtx.fill(homePath);
+    };
+
+    // active disturbed dot set during interactive cursor scatter (avoids scanning 10k settled dots)
+    const activeSet = new Set<number>();
 
     const draw = (now: number) => {
       frame = 0;
@@ -101,40 +146,119 @@ function ParticleField({ active }: { active: boolean }) {
         return;
       }
       const t = now - startRef.current;
+
+      // Fast path once arrival wave is complete: blit cached homeCanvas and only simulate local/active dots
+      if (waveComplete) {
+        ctx.drawImage(homeCanvas, 0, 0);
+        ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
+        if (pointerActive) {
+          const minC = Math.max(0, Math.floor((mouse.x - R - 8) / cellW));
+          const maxC = Math.min(COLS - 1, Math.floor((mouse.x + R + 8) / cellW));
+          const minR = Math.max(0, Math.floor((mouse.y - R - 8) / cellH));
+          const maxR = Math.min(ROWS - 1, Math.floor((mouse.y + R + 8) / cellH));
+          for (let r = minR; r <= maxR; r++) {
+            for (let c = minC; c <= maxC; c++) {
+              const bucket = buckets[r * COLS + c];
+              for (let k = 0; k < bucket.length; k++) {
+                const i = bucket[k];
+                const dx = x[i] - mouse.x, dy = y[i] - mouse.y;
+                if (dx * dx + dy * dy < R2) activeSet.add(i);
+              }
+            }
+          }
+        }
+        let anyMoving = false;
+        const calm = new Path2D(), lit = new Path2D();
+        let hasCalm = false, hasLit = false;
+        for (const i of activeSet) {
+          const dx = x[i] - mouse.x, dy = y[i] - mouse.y, d2 = dx * dx + dy * dy;
+          if (d2 < R2 && d2 > 0.01) {
+            const d = Math.sqrt(d2), f = (1 - d / R) ** 2 * 5.2;
+            vx[i] += (dx / d) * f; vy[i] += (dy / d) * f;
+          }
+          vx[i] = (vx[i] + (hx[i] - x[i]) * 0.032) * 0.88;
+          vy[i] = (vy[i] + (hy[i] - y[i]) * 0.032) * 0.88;
+          x[i] += vx[i]; y[i] += vy[i];
+          const disp = Math.abs(x[i] - hx[i]) + Math.abs(y[i] - hy[i]);
+          const speed = Math.abs(vx[i]) + Math.abs(vy[i]);
+          if (disp > 0.05 || speed > 0.015) {
+            // erase stationary home dot before drawing live displaced position
+            ctx.clearRect(hx[i] - 2.2, hy[i] - 2.2, 4.4, 4.4);
+            if (disp > 3) {
+              lit.moveTo(x[i] + 1.38, y[i]);
+              lit.arc(x[i], y[i], 1.38, 0, Math.PI * 2);
+              hasLit = true;
+            } else {
+              calm.moveTo(x[i] + 1.38, y[i]);
+              calm.arc(x[i], y[i], 1.38, 0, Math.PI * 2);
+              hasCalm = true;
+            }
+            anyMoving = true;
+          } else {
+            x[i] = hx[i]; y[i] = hy[i]; vx[i] = 0; vy[i] = 0;
+            activeSet.delete(i);
+          }
+        }
+        if (hasCalm) { ctx.fillStyle = 'rgba(20, 22, 27, 0.42)'; ctx.fill(calm); }
+        if (hasLit) { ctx.fillStyle = '#2254f4'; ctx.fill(lit); }
+        if (visible && (anyMoving || (pointerActive && activeSet.size > 0))) {
+          frame = requestAnimationFrame(draw);
+        }
+        return;
+      }
+
+      // Arrival wave: bake dots incrementally as they finish landing
+      ctx.drawImage(arrivedCanvas, 0, 0);
       ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
-      const calm = new Path2D(), lit = new Path2D();
+      const calm = new Path2D(), lit = new Path2D(), newBaked = new Path2D();
+      let hasCalm = false, hasLit = false, hasNewBaked = false;
       let settled = t > maxDelay + flowDuration;
       for (let i = 0; i < n; i++) {
+        if (baked[i]) continue;
         const a = Math.min(Math.max((t - delay[i]) / flowDuration, 0), 1);
         if (a <= 0) {
           settled = false;
           continue;
         }
         const dx = x[i] - mouse.x, dy = y[i] - mouse.y, d2 = dx * dx + dy * dy;
-        if (d2 < R2 && d2 > 0.01) {
+        const nearMouse = d2 < R2 && d2 > 0.01;
+        if (nearMouse) {
           const d = Math.sqrt(d2), f = (1 - d / R) ** 2 * 5.2;
           vx[i] += (dx / d) * f; vy[i] += (dy / d) * f;
         }
         vx[i] = (vx[i] + (hx[i] - x[i]) * 0.032) * 0.88;
         vy[i] = (vy[i] + (hy[i] - y[i]) * 0.032) * 0.88;
         x[i] += vx[i]; y[i] += vy[i];
-        if (
-          settled &&
-          (Math.abs(vx[i]) > 0.01 ||
-            Math.abs(vy[i]) > 0.01 ||
-            (!pointerActive && (Math.abs(x[i] - hx[i]) > 0.05 || Math.abs(y[i] - hy[i]) > 0.05)))
-        ) {
-          settled = false;
+        const disp = Math.abs(x[i] - hx[i]) + Math.abs(y[i] - hy[i]);
+        const speed = Math.abs(vx[i]) + Math.abs(vy[i]);
+        if (a >= 1 && !nearMouse && disp <= 0.08 && speed <= 0.02) {
+          x[i] = hx[i]; y[i] = hy[i]; vx[i] = 0; vy[i] = 0;
+          baked[i] = 1;
+          newBaked.moveTo(hx[i] + 1.38, hy[i]);
+          newBaked.arc(hx[i], hy[i], 1.38, 0, Math.PI * 2);
+          hasNewBaked = true;
+          continue;
         }
+        settled = false;
         const r = 1.38 * (1 - (1 - a) ** 3);
-        const target = Math.abs(x[i] - hx[i]) + Math.abs(y[i] - hy[i]) > 3 ? lit : calm;
-        target.moveTo(x[i] + r, y[i]);
-        target.arc(x[i], y[i], r, 0, Math.PI * 2);
+        if (disp > 3) {
+          lit.moveTo(x[i] + r, y[i]);
+          lit.arc(x[i], y[i], r, 0, Math.PI * 2);
+          hasLit = true;
+        } else {
+          calm.moveTo(x[i] + r, y[i]);
+          calm.arc(x[i], y[i], r, 0, Math.PI * 2);
+          hasCalm = true;
+        }
       }
-      ctx.fillStyle = 'rgba(20, 22, 27, 0.42)';
-      ctx.fill(calm);
-      ctx.fillStyle = '#2254f4';
-      ctx.fill(lit);
+      if (hasNewBaked) {
+        arrivedCtx.fill(newBaked);
+        ctx.fillStyle = 'rgba(20, 22, 27, 0.42)';
+        ctx.fill(newBaked);
+      }
+      if (hasCalm) { ctx.fillStyle = 'rgba(20, 22, 27, 0.42)'; ctx.fill(calm); }
+      if (hasLit) { ctx.fillStyle = '#2254f4'; ctx.fill(lit); }
+      if (settled) waveComplete = true;
       if (visible && !settled) {
         frame = requestAnimationFrame(draw);
       }
@@ -155,6 +279,7 @@ function ParticleField({ active }: { active: boolean }) {
       scale = Math.min(rect.width / VW, rect.height / VH);
       ox = (rect.width - VW * scale) / 2;
       oy = (rect.height - VH * scale) / 2;
+      rebakeCanvases();
       ensureLoop();
     };
     resize();

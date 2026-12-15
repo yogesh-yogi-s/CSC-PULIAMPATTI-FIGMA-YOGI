@@ -15,11 +15,11 @@ const IDLE_MS = 3000;
 function Sphere({ onReady }: { onReady: () => void }) {
   const texture = useTexture('/csc-lab.jpg');
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
+  texture.anisotropy = 4;
   useEffect(() => onReady(), []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <mesh scale={[-1, 1, 1]}>
-      <sphereGeometry args={[50, 72, 48]} />
+      <sphereGeometry args={[50, 48, 32]} />
       <meshBasicMaterial map={texture} side={THREE.DoubleSide} toneMapped={false} />
     </mesh>
   );

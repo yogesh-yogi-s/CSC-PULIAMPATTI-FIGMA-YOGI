@@ -234,6 +234,7 @@ const shelfOrder = shelfRows.flatMap((r) => r.courses);
 function Library() {
   const navigate = useNavigate();
   const webgl = useMemo(hasWebGL, []);
+  const [mountRef, nearStage] = useInView<HTMLElement>({ once: true, threshold: 0, rootMargin: '650px 0px' });
   const [stageRef, inView] = useInView<HTMLDivElement>({ threshold: 0 });
   const [hovered, setHovered] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -256,7 +257,7 @@ function Library() {
   const tabs = [{ id: 'all' as const, label: 'All' }, ...categoryOrder.map((id) => ({ id, label: categories[id].short, color: categories[id].color }))];
 
   return (
-    <section id="courses" className="library">
+    <section ref={mountRef} id="courses" className="library">
       <div className="wrap">
         <SectionIndex n="03" label="The library" />
         <div className="library-head">
@@ -271,10 +272,14 @@ function Library() {
           role="group" aria-label="Interactive course bookshelf. Use arrow keys to pull out a book and Enter to open it."
           data-cursor={hovered ? 'Pull' : undefined}>
           {webgl ? (
-            <Suspense fallback={<div className="stage-loading"><span>Arranging the shelf…</span></div>}>
-              <Bookshelf rows={shelfRows} hoveredId={hovered} selectedId={selected} highlight={highlight} active={inView}
-                onHover={setHovered} onSelect={setSelected} />
-            </Suspense>
+            nearStage ? (
+              <Suspense fallback={<div className="stage-loading"><span>Arranging the shelf…</span></div>}>
+                <Bookshelf rows={shelfRows} hoveredId={hovered} selectedId={selected} highlight={highlight} active={inView}
+                  onHover={setHovered} onSelect={setSelected} />
+              </Suspense>
+            ) : (
+              <div className="stage-loading"><span>Arranging the shelf…</span></div>
+            )
           ) : (
             <div className="shelf-fallback">
               {shelfRows.map((row) => (
@@ -344,6 +349,7 @@ function Lab() {
   const reduced = useReducedMotion();
   const webgl = useMemo(hasWebGL, []);
   const [labRef, labLive] = useInView<HTMLElement>({ threshold: 0 });
+  const [nearLabRef, nearLab] = useInView<HTMLDivElement>({ once: true, threshold: 0, rootMargin: '650px 0px' });
   const [stageRef, inView] = useInView<HTMLDivElement>({ threshold: 0 });
   const [swinging, setSwinging] = useState(!reduced);
   const [ready, setReady] = useState(false);
@@ -358,15 +364,20 @@ function Lab() {
 
   // compass needle mirrors the camera yaw without re-rendering React
   useEffect(() => {
-    if (!inView) return;
+    if (!inView || !webgl) return;
     let frame = 0;
+    let lastDeg = NaN;
     const loop = () => {
-      if (needle.current) needle.current.style.transform = `rotate(${(-control.current.yaw * 180) / Math.PI}deg)`;
+      const deg = (-control.current.yaw * 180) / Math.PI;
+      if (needle.current && (Number.isNaN(lastDeg) || Math.abs(deg - lastDeg) >= 0.05)) {
+        needle.current.style.transform = `rotate(${deg.toFixed(2)}deg)`;
+        lastDeg = deg;
+      }
       frame = requestAnimationFrame(loop);
     };
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
-  }, [inView]);
+  }, [inView, webgl]);
 
   const touch = () => {
     control.current.lastInput = performance.now();
@@ -411,25 +422,29 @@ function Lab() {
         <Reveal delay={100}><p className="lab-lead">Step inside our Puliampatti lab. Every learner works at their own station, with high-speed internet and backup power — so practice never pauses.</p></Reveal>
 
         <Reveal className="pano-wrap" delay={120}>
-          <div ref={stageRef} className={`pano-stage ${ready ? 'is-ready' : ''}`} tabIndex={0} onKeyDown={onKey}
-            aria-label="360 degree view of the CSC Puliampatti computer lab. Drag or use arrow keys to look around."
-            onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} data-cursor="Drag">
-            {webgl ? (
-              <Suspense fallback={null}>
-                <LabPanorama control={control} swinging={swinging} active={inView} onReady={onReady} />
-              </Suspense>
-            ) : <img className="pano-fallback" src="/csc-lab.jpg" alt="CSC Puliampatti computer lab" />}
-            {!ready && webgl && <div className="stage-loading dark"><span>Loading the lab…</span></div>}
-            <div className="pano-hud">
-              <span className="pano-badge">360°</span>
-              <span className="compass" aria-hidden="true"><span ref={needle}><i /></span></span>
-            </div>
-            <div className="pano-controls">
-              <span><Icon name="drag" size={16} /> Drag to look around</span>
-              <button type="button" onClick={() => { setSwinging(!swinging); control.current.lastInput = -Infinity; control.current.resumed = false; }}
-                aria-pressed={swinging} aria-label={swinging ? 'Pause the swing' : 'Resume the swing'}>
-                <Icon name={swinging ? 'pause' : 'play'} size={15} />{swinging ? 'Pause swing' : 'Swing'}
-              </button>
+          <div ref={nearLabRef}>
+            <div ref={stageRef} className={`pano-stage ${ready ? 'is-ready' : ''}`} tabIndex={0} onKeyDown={onKey}
+              aria-label="360 degree view of the CSC Puliampatti computer lab. Drag or use arrow keys to look around."
+              onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} data-cursor="Drag">
+              {webgl ? (
+                nearLab ? (
+                  <Suspense fallback={null}>
+                    <LabPanorama control={control} swinging={swinging} active={inView} onReady={onReady} />
+                  </Suspense>
+                ) : null
+              ) : <img className="pano-fallback" src="/csc-lab.jpg" alt="CSC Puliampatti computer lab" />}
+              {!ready && webgl && <div className="stage-loading dark"><span>Loading the lab…</span></div>}
+              <div className="pano-hud">
+                <span className="pano-badge">360°</span>
+                <span className="compass" aria-hidden="true"><span ref={needle}><i /></span></span>
+              </div>
+              <div className="pano-controls">
+                <span><Icon name="drag" size={16} /> Drag to look around</span>
+                <button type="button" onClick={() => { setSwinging(!swinging); control.current.lastInput = -Infinity; control.current.resumed = false; }}
+                  aria-pressed={swinging} aria-label={swinging ? 'Pause the swing' : 'Resume the swing'}>
+                  <Icon name={swinging ? 'pause' : 'play'} size={15} />{swinging ? 'Pause swing' : 'Swing'}
+                </button>
+              </div>
             </div>
           </div>
         </Reveal>

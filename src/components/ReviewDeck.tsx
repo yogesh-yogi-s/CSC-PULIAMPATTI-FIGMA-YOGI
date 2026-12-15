@@ -68,7 +68,7 @@ export function ReviewDeck() {
     if (!section) return;
     let activeEffect = true;
     let isVisible = false;
-    let target = 0, current = -1, frame = 0, last = -1;
+    let target = 0, current = -1, frame = 0, last = -1, lastPainted = NaN;
 
     const measure = () => {
       if (!activeEffect) return;
@@ -91,7 +91,10 @@ export function ReviewDeck() {
       if (!isVisible) return;
       current = current < 0 ? target : current + (target - current) * FOLLOW;
       if (Math.abs(target - current) < 0.001) current = target;
-      paintFlow(cardRefs.current, current, metricsRef.current.cardWidth);
+      if (Number.isNaN(lastPainted) || Math.abs(current - lastPainted) >= 0.0004) {
+        paintFlow(cardRefs.current, current, metricsRef.current.cardWidth);
+        lastPainted = current;
+      }
       const idx = Math.round(current);
       if (idx !== last) { last = idx; setActive(idx); }
       if (current !== target) frame = requestAnimationFrame(render);

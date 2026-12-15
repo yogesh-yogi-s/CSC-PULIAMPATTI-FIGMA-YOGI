@@ -8,6 +8,7 @@ import { categories, hoursOf } from '../../data/site';
 const FONT = '/fonts/manrope-800.woff';
 const FONT_REG = '/fonts/manrope-600.woff';
 const damp = THREE.MathUtils.damp;
+const DIM_TINT = new THREE.Color('#2a1d16');
 
 const SHELF_W = 4.6;
 const SHELF_GAP = 1.42;
@@ -46,7 +47,7 @@ function Book({ slot, hovered, selected, dimmed, anySelected, onHover, onSelect 
   const mat = useRef<THREE.MeshStandardMaterial>(null);
   const cat = categories[slot.course.category as CourseCategory];
   const color = useMemo(() => new THREE.Color(cat.color).offsetHSL(0, 0, ((slot.index % 3) - 1) * 0.035), [cat.color, slot.index]);
-  const dimColor = useMemo(() => color.clone().lerp(new THREE.Color('#2a1d16'), 0.6), [color]);
+  const dimColor = useMemo(() => color.clone().lerp(DIM_TINT, 0.6), [color]);
   const { viewport } = useThree();
 
   useFrame((_, delta) => {
@@ -77,7 +78,7 @@ function Book({ slot, hovered, selected, dimmed, anySelected, onHover, onSelect 
       onPointerOver={(e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); onHover(slot.course.id); }}
       onPointerOut={() => onHover(null)}
       onClick={(e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); onSelect(slot.course.id); }}>
-      <RoundedBox args={[slot.w, slot.h, DEPTH]} radius={0.018} smoothness={3}>
+      <RoundedBox args={[slot.w, slot.h, DEPTH]} radius={0.018} smoothness={1}>
         <meshStandardMaterial ref={mat} color={color} roughness={0.55} />
       </RoundedBox>
       {/* spine bands */}
@@ -96,16 +97,18 @@ function Book({ slot, hovered, selected, dimmed, anySelected, onHover, onSelect 
         textAlign="center" fillOpacity={0.8}>
         {shortTitle}
       </Text>
-      {/* front cover, visible once the book is pulled out */}
-      <group position={[slot.w / 2 + 0.003, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
-        <Text font={FONT} fontSize={0.075} maxWidth={DEPTH * 0.8} color={cat.ink} anchorX="left" anchorY="top"
-          position={[-DEPTH * 0.4, slot.h * 0.4, 0]} lineHeight={1.1}>
-          {slot.course.title}
-        </Text>
-        <Text font={FONT} fontSize={0.16} color={cat.ink} anchorX="left" anchorY="bottom" position={[-DEPTH * 0.4, -slot.h * 0.4, 0]}>
-          {slot.course.code}
-        </Text>
-      </group>
+      {/* front cover, mounted when selected to skip idle text mesh builds */}
+      {selected && (
+        <group position={[slot.w / 2 + 0.003, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+          <Text font={FONT} fontSize={0.075} maxWidth={DEPTH * 0.8} color={cat.ink} anchorX="left" anchorY="top"
+            position={[-DEPTH * 0.4, slot.h * 0.4, 0]} lineHeight={1.1}>
+            {slot.course.title}
+          </Text>
+          <Text font={FONT} fontSize={0.16} color={cat.ink} anchorX="left" anchorY="bottom" position={[-DEPTH * 0.4, -slot.h * 0.4, 0]}>
+            {slot.course.code}
+          </Text>
+        </group>
+      )}
     </group>
   );
 }

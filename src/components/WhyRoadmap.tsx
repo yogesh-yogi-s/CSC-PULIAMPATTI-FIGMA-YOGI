@@ -40,7 +40,17 @@ const reasons: { tag: string; icon: IconName; title: string; why: string; get: s
   },
 ];
 
-type Layout = { w: number; h: number; d: string; nodes: { x: number; y: number; len: number }[]; total: number; end: { x: number; y: number } };
+type Layout = {
+  w: number;
+  h: number;
+  d: string;
+  nodes: { x: number; y: number; len: number }[];
+  stops: { y: number; len: number }[];
+  lut: Float32Array;
+  total: number;
+  end: { x: number; y: number };
+};
+const LUT_STEPS = 160;
 
 /** Builds the winding road through each node; desktop gets two loops like a hand-drawn route. */
 function buildSegments(pts: { x: number; y: number }[], cx: number, h: number, wide: boolean) {
@@ -92,6 +102,7 @@ export function WhyRoadmap() {
   const ribbonRefs = useRef<(SVGTextPathElement | null)[]>([]);
   const sectionRef = useRef<HTMLElement>(null);
   const metricsRef = useRef({ trackDocTop: 0, secDocTop: 0, secHeight: 0 });
+  const lastSizeRef = useRef({ w: 0, h: 0, wide: false });
   const [layout, setLayout] = useState<Layout | null>(null);
   const [reached, setReached] = useState(-1);
   const reachedRef = useRef(-1);
@@ -109,6 +120,9 @@ export function WhyRoadmap() {
       secDocTop: (secRect?.top ?? 0) + window.scrollY,
       secHeight: secRect?.height ?? 0,
     };
+    const prev = lastSizeRef.current;
+    if (prev.w === w && prev.h === h && prev.wide === wide) return;
+    lastSizeRef.current = { w, h, wide };
     const cx = wide ? w / 2 : 30;
     const pts = stepRefs.current.map((el, i) => ({
       x: wide ? cx + (i % 2 ? 72 : -72) : cx + (i % 2 ? 8 : -6),
@@ -123,7 +137,15 @@ export function WhyRoadmap() {
     });
     const d = segs.join(' ');
     base.setAttribute('d', d);
-    setLayout({ w, h, d, nodes, total: base.getTotalLength(), end: { x: cx, y: h } });
+    const total = base.getTotalLength();
+    const lut = new Float32Array((LUT_STEPS + 1) * 2);
+    for (let i = 0; i <= LUT_STEPS; i++) {
+      const pt = base.getPointAtLength(Math.max((total * i) / LUT_STEPS, 0.01));
+      lut[i * 2] = pt.x;
+      lut[i * 2 + 1] = pt.y;
+    }
+    const stops = [{ y: 0, len: 0 }, ...nodes, { y: h, len: total }];
+    setLayout({ w, h, d, nodes, stops, lut, total, end: { x: cx, y: h } });
   }, [wide]);
 
   useLayoutEffect(() => {
@@ -162,34 +184,57 @@ export function WhyRoadmap() {
     if (!section) return;
     let frame = 0;
     let isVisible = false;
+    let lastDrawn = -1;
+    let lastOpacity = '';
+    const lastRibbons = [NaN, NaN];
 
     const update = () => {
       frame = 0;
       if (!isVisible) return;
-      const base = baseRef.current, fill = fillRef.current;
-      if (!base || !fill) return;
+      const fill = fillRef.current;
+      if (!fill) return;
       const { trackDocTop, secDocTop, secHeight } = metricsRef.current;
       const y = window.innerHeight * 0.6 - (trackDocTop - window.scrollY);
-      // piecewise map scroll depth → path length so the gold tip arrives at each node as it reaches the reading line
-      const stops = [{ y: 0, len: 0 }, ...layout.nodes, { y: layout.h, len: layout.total }];
+      const stops = layout.stops;
       let drawn = y <= 0 ? 0 : layout.total;
       for (let i = 0; i < stops.length - 1; i++) {
         const a = stops[i], b = stops[i + 1];
         if (y >= a.y && y < b.y) { drawn = a.len + ((y - a.y) / (b.y - a.y)) * (b.len - a.len); break; }
       }
-      const offset = `${layout.total - drawn}`;
-      fill.style.strokeDashoffset = offset;
-      if (haloRef.current) haloRef.current.style.strokeDashoffset = offset;
-      const tip = base.getPointAtLength(Math.max(drawn, 0.01));
-      if (headRef.current) {
-        headRef.current.style.transform = `translate3d(${tip.x}px, ${tip.y}px, 0)`;
-        headRef.current.style.opacity = drawn > 2 && drawn < layout.total - 2 ? '1' : '0';
+      if (Math.abs(drawn - lastDrawn) >= 0.25) {
+        lastDrawn = drawn;
+        const offset = `${(layout.total - drawn).toFixed(1)}`;
+        fill.style.strokeDashoffset = offset;
+        if (haloRef.current) haloRef.current.style.strokeDashoffset = offset;
+        const fIdx = layout.total > 0 ? Math.min(Math.max((drawn / layout.total) * LUT_STEPS, 0), LUT_STEPS) : 0;
+        const i0 = Math.floor(fIdx);
+        const i1 = Math.min(i0 + 1, LUT_STEPS);
+        const frac = fIdx - i0;
+        const tipX = layout.lut[i0 * 2] + (layout.lut[i1 * 2] - layout.lut[i0 * 2]) * frac;
+        const tipY = layout.lut[i0 * 2 + 1] + (layout.lut[i1 * 2 + 1] - layout.lut[i0 * 2 + 1]) * frac;
+        if (headRef.current) {
+          headRef.current.style.transform = `translate3d(${tipX.toFixed(1)}px, ${tipY.toFixed(1)}px, 0)`;
+          const nextOp = drawn > 2 && drawn < layout.total - 2 ? '1' : '0';
+          if (nextOp !== lastOpacity) {
+            headRef.current.style.opacity = nextOp;
+            lastOpacity = nextOp;
+          }
+        }
+        const idx = layout.nodes.reduce((n, node, i) => (drawn >= node.len - 1 ? i : n), -1);
+        if (idx !== reachedRef.current) { reachedRef.current = idx; setReached(idx); }
       }
-      const idx = layout.nodes.reduce((n, node, i) => (drawn >= node.len - 1 ? i : n), -1);
-      if (idx !== reachedRef.current) { reachedRef.current = idx; setReached(idx); }
       if (window.innerWidth > 1100 && secHeight > 0) {
         const p = (window.innerHeight - (secDocTop - window.scrollY)) / (secHeight + window.innerHeight);
-        ribbonRefs.current.forEach((t, i) => t?.setAttribute('startOffset', `${-(p * 520) - i * 140}`));
+        if (p >= -0.08 && p <= 0.58) {
+          ribbonRefs.current.forEach((t, i) => {
+            if (!t) return;
+            const nextOff = Math.round(-(p * 520) - i * 140);
+            if (Number.isNaN(lastRibbons[i]) || Math.abs(nextOff - lastRibbons[i]) >= 2) {
+              t.setAttribute('startOffset', `${nextOff}`);
+              lastRibbons[i] = nextOff;
+            }
+          });
+        }
       }
     };
 
