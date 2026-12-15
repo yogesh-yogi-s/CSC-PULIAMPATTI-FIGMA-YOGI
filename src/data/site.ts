@@ -25,7 +25,7 @@ export const contact = {
   mapShare: 'https://share.google/fGeYC6wuyrpaS3KkR',
   mapEmbed: 'https://maps.google.com/maps?q=PULIAMPATTI+CSC+COMPUTER+EDUCATION+CENTRE&t=&z=16&ie=UTF8&iwloc=&output=embed',
   directions: 'https://www.google.com/maps/dir/?api=1&destination=PULIAMPATTI+CSC+COMPUTER+EDUCATION+CENTRE,+Bala+Gokulam+Complex,+170+Sathy+Main+Rd,+Puliampatti,+Tamil+Nadu+638459',
-  hours: 'Mon–Sat · 8:30 AM – 7:30 PM',
+  hours: 'Mon–Sat · 9.00 AM – 7.00 PM',
 };
 
 export const whatsappFor = (message: string) =>
@@ -48,7 +48,6 @@ export const branchHeads = [
 export const faqs = [
   ['Who can join?', 'School students from Classes 5–12, college students, graduates, working adults and job seekers. We help you choose a starting point that matches your experience and goals.'],
   ['Is the learning hands-on?', 'Yes. Every learner has a dedicated computer for every session, with guided exercises, projects and tutors beside you to clear doubts in the moment.'],
-  ['When are classes?', 'Morning, afternoon, evening and weekend batches. Availability changes, so message us for the latest timings.'],
   ['How do I get my certificate?', 'On completion you receive an ISO 9001:2015 recognised certificate, presented in person at a certificate-awarding function.'],
   ['Will you help me find a job?', 'We guide you toward relevant openings and help with applications when opportunities are available. Hiring depends on vacancies and skills, so placement is not guaranteed.'],
   ['Can I try a class first?', 'Yes — ask us for a free 30-minute demo and meet the team before choosing a course.'],
