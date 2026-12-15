@@ -773,8 +773,8 @@ test('CSC Puliampatti Browser E2E (R1-R4)', { timeout: 150000 }, async (t) => {
           assert.ok(rgbaMatch, `Unexpected header backgroundColor "${metrics.backgroundColor}" at ${w}px`);
           const alpha = rgbaMatch[4] === undefined ? 1 : Number(rgbaMatch[4]);
           assert.ok(
-            Math.abs(alpha - 0.6) <= 0.05,
-            `Navbar background alpha must be ~0.6 at ${w}px (got ${alpha} from ${metrics.backgroundColor})`,
+            Math.abs(alpha - 0.2) <= 0.05,
+            `Navbar background alpha must be ~0.2 at ${w}px (got ${alpha} from ${metrics.backgroundColor})`,
           );
 
           assert.ok(

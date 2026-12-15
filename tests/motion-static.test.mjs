@@ -169,8 +169,8 @@ test('src/index.css defines --ease-expo, 60% blurred .site-header, and no nested
   const headerCombined = siteHeaderRules.map((r) => r.body).join('\n');
   assert.match(
     headerCombined,
-    /rgba\(\s*243\s*,\s*239\s*,\s*230\s*,\s*0?\.6\s*\)/,
-    '.site-header must use rgba(243, 239, 230, 0.6) background tint',
+    /rgba\(\s*243\s*,\s*239\s*,\s*230\s*,\s*0?\.2\s*\)/,
+    '.site-header must use rgba(243, 239, 230, 0.2) background tint',
   );
   assert.match(
     headerCombined,

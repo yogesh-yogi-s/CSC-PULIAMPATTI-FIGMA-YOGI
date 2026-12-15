@@ -77,6 +77,10 @@ export function Nav() {
   const { introDone } = useIntro();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [scrollSection, setScrollSection] = useState<NavKey>(() => {
+    const hashKey = location.hash.slice(1) as NavKey;
+    return hashKey && links.some((l) => l.key === hashKey) ? hashKey : 'home';
+  });
   const [hover, setHover] = useState<string | null>(null);
   const [pill, setPill] = useState({ left: 0, width: 0, height: 36, visible: false });
   const navRef = useRef<HTMLElement>(null);
@@ -84,15 +88,52 @@ export function Nav() {
   const activeKey = location.pathname.startsWith('/courses')
     ? 'courses'
     : location.pathname === '/'
-      ? (location.hash.slice(1) || 'home')
+      ? scrollSection
       : '';
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
-    onScroll();
+    if (location.pathname !== '/') return;
+    const hashKey = location.hash.slice(1) as NavKey;
+    if (hashKey && links.some((l) => l.key === hashKey)) {
+      setScrollSection(hashKey);
+    } else if (!location.hash) {
+      setScrollSection('home');
+    }
+  }, [location.pathname, location.hash]);
+
+  useEffect(() => {
+    const sectionOrder: NavKey[] = ['locate', 'faq', 'lab', 'courses', 'founder'];
+    const updateActiveFromScroll = () => {
+      if (location.pathname !== '/') return;
+      const threshold = window.innerHeight * 0.42;
+      let next: NavKey = 'home';
+      const locateEl = document.getElementById('locate');
+      if (
+        locateEl &&
+        locateEl.getBoundingClientRect().top < window.innerHeight * 0.72 &&
+        window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 60
+      ) {
+        next = 'locate';
+      } else {
+        for (const id of sectionOrder) {
+          const el = document.getElementById(id);
+          if (el && el.getBoundingClientRect().top <= threshold) {
+            next = id;
+            break;
+          }
+        }
+      }
+      setScrollSection((prev) => (prev === next ? prev : next));
+    };
+    const onScroll = () => {
+      setScrolled(window.scrollY > 24);
+      updateActiveFromScroll();
+    };
+    setScrolled(window.scrollY > 24);
+    if (!location.hash) updateActiveFromScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+  }, [location.pathname, location.hash]);
 
   useEffect(() => setOpen(false), [location.pathname, location.hash]);
 
@@ -174,11 +215,18 @@ export function Nav() {
             </Link>
           ))}
         </nav>
-        <a className="header-cta" href={contact.whatsapp} target="_blank" rel="noreferrer" aria-label="Admissions open">
-          <i />
-          <span>Admissions open</span>
+        <Link className="header-cta" to="/admissions" aria-label="Admissions open">
+          <span className="cta-story-sym" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <path d="M5 19V6.5A1.5 1.5 0 0 1 6.5 5H13" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+              <path d="M5 19h13.5A1.5 1.5 0 0 0 20 17.5V12" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+              <path className="cta-story-nib" d="M12.5 13.5L19.5 6.5a1.6 1.6 0 0 1 2.2 2.2L14.7 15.7l-3.2.8.8-3z" fill="var(--gold)" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+            </svg>
+            <i className="cta-live-dot" />
+          </span>
+          <span className="cta-text">Admissions open</span>
           <Icon name="arrowUpRight" size={16} />
-        </a>
+        </Link>
         <button type="button" className="burger" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open}
           aria-controls="mobile-nav" onClick={() => setOpen(!open)}>
           <span /><span />

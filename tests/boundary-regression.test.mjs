@@ -494,8 +494,8 @@ test('Boundary & edge-case regression probes (R1-R4)', { timeout: 90000 }, async
           assert.ok(m.ratioDiff < 0.02, `Aspect ratio distorted at ${w}px`);
           assert.ok(m.scrollW <= m.innerW, `Document overflow at ${w}px`);
           assert.ok(m.hdrScrollW <= m.hdrClientW, `Header overflow at ${w}px`);
-          assert.match(m.blur, /blur\(20px\)/);
-          assert.match(m.bg, /0\.6\)$/);
+          assert.match(m.blur, /blur\(24px\)/);
+          assert.match(m.bg, /0\.2\)$/);
         }
 
         await page.setViewport(375, 812, true);

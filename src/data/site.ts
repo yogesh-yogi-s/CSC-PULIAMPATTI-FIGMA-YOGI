@@ -37,7 +37,7 @@ export const founder = {
   since: '1986',
   image: '/founder.png',
   quote:
-    'Quality computer education is not a privilege reserved for the metropolis—it is every student’s fundamental instrument of economic sovereignty.',
+    '"Quality computer education is not a privilege reserved for the metropolis—it is every student’s fundamental instrument of economic sovereignty."',
 };
 
 export const branchHeads = [
