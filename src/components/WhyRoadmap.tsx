@@ -24,9 +24,9 @@ const reasons: { tag: string; icon: IconName; title: string; why: string; get: s
     get: 'A certificate presented in person at our awarding function.',
   },
   {
-    tag: 'Personal attention', icon: 'users', title: 'Batches that fit your day',
-    why: 'Morning, afternoon, evening and weekend batches, with tutors who follow each learner’s pace.',
-    get: 'A schedule built around school, college or work.',
+    tag: 'Personal attention', icon: 'users', title: 'Tutors who follow your pace',
+    why: 'Mentors work closely with every learner, explaining each concept clearly in Tamil or English.',
+    get: 'Individual attention from day one until completion.',
   },
   {
     tag: 'Affordable learning', icon: 'rupee', title: 'Quality kept within reach',

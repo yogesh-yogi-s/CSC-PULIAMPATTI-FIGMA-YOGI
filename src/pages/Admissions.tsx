@@ -73,7 +73,7 @@ export function Admissions() {
       email.trim() ? `Email: ${email.trim()}` : null,
       `Background: ${background}`,
       `Preferred Course: ${preferredCourse}`,
-      notes.trim() ? `Questions / Batch preference: ${notes.trim()}` : null,
+      notes.trim() ? `Questions / Notes: ${notes.trim()}` : null,
     ].filter(Boolean);
 
     const url = whatsappFor(lines.join('\n'));
@@ -109,7 +109,7 @@ export function Admissions() {
             </h1>
 
             <p className="admit-lead">
-              Share your basic details and the skill track you are aiming for. We’ll guide you to the right batch timing and send your enquiry straight to our Puliampatti admissions desk on WhatsApp.
+              Share your basic details and the skill track you are aiming for. We’ll send your enquiry straight to our Puliampatti admissions desk on WhatsApp.
             </p>
 
             <ol className="admit-steps">
@@ -227,10 +227,10 @@ export function Admissions() {
               </div>
 
               <label className="admit-field">
-                <span>Preferred batch or note (optional)</span>
+                <span>Questions or note (optional)</span>
                 <textarea
                   rows={3}
-                  placeholder="Morning / evening batch, weekend preference, or questions…"
+                  placeholder="Any questions about courses or admissions…"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                 />

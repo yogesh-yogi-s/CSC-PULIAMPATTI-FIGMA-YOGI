@@ -330,14 +330,12 @@ const labMarquee: { icon: IconName; stat?: string; text: string }[][] = [
     { icon: 'cap', stat: '38+', text: 'Years of teaching' },
     { icon: 'code', stat: '19', text: 'Courses' },
     { icon: 'clock', stat: '75–450', text: 'Hours of training' },
-    { icon: 'calendar', stat: '4', text: 'Batch timings' },
   ],
   [
     { icon: 'monitor', text: 'Your own workstation' },
     { icon: 'cloud', text: 'High-speed internet' },
     { icon: 'shield', text: 'Backup power' },
     { icon: 'users', text: 'Mentors in Tamil & English' },
-    { icon: 'calendar', text: 'Morning to weekend batches' },
     { icon: 'award', text: 'ISO 9001:2015 certified' },
   ],
 ];
