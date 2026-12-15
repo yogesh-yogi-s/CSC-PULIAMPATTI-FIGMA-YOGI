@@ -12,7 +12,65 @@ const links = [
   { to: '/#lab', label: 'Lab', key: 'lab' },
   { to: '/#faq', label: 'FAQ', key: 'faq' },
   { to: '/#locate', label: 'Locate', key: 'locate' },
-];
+] as const;
+
+type NavKey = (typeof links)[number]['key'];
+
+function NavVisual({ id }: { id: NavKey }) {
+  switch (id) {
+    case 'home':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 10.5 12 4l8.5 6.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          <path d="M6.5 9.5V19a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V9.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          <circle cx="12" cy="14.5" r="2.1" fill="var(--gold)" />
+        </svg>
+      );
+    case 'founder':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2.5 9.5 12 5l9.5 4.5L12 14 2.5 9.5Z" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" fill="none" />
+          <path d="M6.5 11.6v4.3c0 1.7 2.5 3.1 5.5 3.1s5.5-1.4 5.5-3.1v-4.3" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" fill="none" />
+          <path d="M20 10.5v5.2" stroke="var(--gold)" strokeWidth="1.8" strokeLinecap="round" />
+          <circle cx="20" cy="16.8" r="1.3" fill="var(--gold)" />
+        </svg>
+      );
+    case 'courses':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="4" y="4.5" width="3.8" height="14" rx="1" fill="currentColor" />
+          <rect x="9.4" y="6.5" width="3.8" height="12" rx="1" fill="var(--gold)" />
+          <rect x="15.2" y="6.5" width="3.8" height="12" rx="1" transform="rotate(11 17 18.5)" fill="var(--blue-soft)" />
+          <line x1="3.5" y1="20.2" x2="20.5" y2="20.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+      );
+    case 'lab':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3.5" y="4.5" width="17" height="11.5" rx="2" stroke="currentColor" strokeWidth="1.75" fill="none" />
+          <path d="M9.5 19.5h5M12 16v3.5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+          <path d="M8.5 9.5 10.8 11.2 8.5 12.8" stroke="var(--gold)" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          <line x1="12.5" y1="12.5" x2="15.5" y2="12.5" stroke="var(--gold)" strokeWidth="1.7" strokeLinecap="round" />
+        </svg>
+      );
+    case 'faq':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4.5 6.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10l-4 3v-3H6.5a2 2 0 0 1-2-2v-8Z" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" fill="none" />
+          <path d="M10.2 8.6a2 2 0 0 1 3.7.9c0 1.2-1.7 1.5-1.7 2.5" stroke="var(--gold)" strokeWidth="1.7" strokeLinecap="round" fill="none" />
+          <circle cx="12.2" cy="14.3" r="1" fill="var(--gold)" />
+        </svg>
+      );
+    case 'locate':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3.5a5.5 5.5 0 0 0-5.5 5.5c0 4 5.5 9.5 5.5 9.5s5.5-5.5 5.5-9.5A5.5 5.5 0 0 0 12 3.5Z" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" fill="none" />
+          <circle cx="12" cy="9" r="2" fill="var(--gold)" />
+          <path d="M6.5 20.2c1.6.7 3.5 1 5.5 1s3.9-.3 5.5-1" stroke="var(--blue-soft)" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+        </svg>
+      );
+  }
+}
 
 export function Nav() {
   const location = useLocation();
@@ -109,7 +167,10 @@ export function Nav() {
               onClick={() => scrollIfSameHash(link.to)}
               className={(hover ?? activeKey) === link.key ? 'lit' : ''}
               aria-current={activeKey === link.key ? 'page' : undefined}>
-              {link.label}
+              <span className="nav-label">{link.label}</span>
+              <span className="nav-visual" aria-hidden="true">
+                <NavVisual id={link.key} />
+              </span>
             </Link>
           ))}
         </nav>

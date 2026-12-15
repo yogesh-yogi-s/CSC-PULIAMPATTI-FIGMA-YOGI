@@ -4,6 +4,7 @@ import { whatsappFor } from '../data/site';
 import { useMediaQuery, useReducedMotion } from '../lib/hooks';
 import { Button } from './Button';
 import { Icon, type IconName } from './Icon';
+import { PathOneWord } from './HeadingSymbols';
 import { Reveal, SplitLines } from './Motion';
 
 const reasons: { tag: string; icon: IconName; title: string; why: string; get: string }[] = [
@@ -229,7 +230,7 @@ export function WhyRoadmap() {
       <div className="wrap">
         <div className="section-index"><b>05</b><i /><span>Why choose us</span></div>
         <div className="why-head">
-          <SplitLines as="h2" id="why-title" lines={['Six reasons,', <em key="em">one clear path.</em>]} />
+          <SplitLines as="h2" id="why-title" lines={['Six reasons,', <em key="em"><PathOneWord /> clear path.</em>]} />
           <Reveal delay={120} className="why-intro">
             <p>Why learners across Puliampatti choose CSC — and exactly what each reason puts in your hands.</p>
           </Reveal>

@@ -2,6 +2,7 @@ import { contact } from '../data/site';
 import { Button } from './Button';
 import { Icon } from './Icon';
 import { Reveal } from './Motion';
+import { VisitWord } from './HeadingSymbols';
 
 export function LocateUs() {
   return (
@@ -17,7 +18,7 @@ export function LocateUs() {
           <div className="locate-info">
             <Reveal>
               <h2 id="locate-title">
-                Visit our
+                <VisitWord /> our
                 <br />
                 <em>centre.</em>
               </h2>

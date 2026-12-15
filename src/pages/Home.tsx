@@ -5,6 +5,7 @@ import { branchHeads, categories, categoryOrder, contact, faqs, founder, whatsap
 import { hasWebGL, useInView, useMediaQuery, useReducedMotion, useTitle } from '../lib/hooks';
 import { useIntro } from '../lib/intro';
 import { Button } from '../components/Button';
+import { BeginWord, BuiltWord, ShelfWord, YouAreHereWord } from '../components/HeadingSymbols';
 import { Icon, type IconName } from '../components/Icon';
 import { Curtain, Reveal, Tilt, WordReveal } from '../components/Motion';
 import { SlidingTabs } from '../components/SlidingTabs';
@@ -145,8 +146,30 @@ function Hero() {
 
         <div className="hero-copy" inert={!introDone}>
           <h1 id="hero-title">
-            <span className="line"><span>Rural</span></span>
-            <span className="line"><span>ambition.</span></span>
+            <span className="line"><span className="hero-rural">Rural</span></span>
+            <span className="line">
+              <span className="hero-ambition">
+                <span className="sr-only">ambition.</span>
+                <span className="ambition-word" aria-hidden="true">
+                  <span className="ambition-chars">ambiti</span>
+                  <span className="ambition-target">
+                    <svg viewBox="0 0 100 100" overflow="visible" aria-hidden="true">
+                      <circle className="target-ring-outer" cx="50" cy="50" r="36" />
+                      <circle className="target-ring-mid" cx="50" cy="50" r="22" />
+                      <circle className="target-bull" cx="50" cy="50" r="9" />
+                      <circle className="target-impact" cx="50" cy="50" r="22" />
+                      <g className="target-arrow">
+                        <line className="arrow-shaft" x1="53" y1="47" x2="114" y2="-10" />
+                        <polygon className="arrow-head" points="49,51 64,45 55,36" />
+                        <polyline className="arrow-fletch" points="103,-9 114,-10 113,1" />
+                        <polyline className="arrow-fletch" points="95,-1 106,-2 105,9" />
+                      </g>
+                    </svg>
+                  </span>
+                  <span className="ambition-chars">n.</span>
+                </span>
+              </span>
+            </span>
             <span className="line"><span className="outline">Digital</span></span>
             <span className="line"><span><em>mastery.</em></span></span>
           </h1>
@@ -237,7 +260,7 @@ function Library() {
       <div className="wrap">
         <SectionIndex n="03" label="The library" />
         <div className="library-head">
-          <Reveal><h2>Nineteen courses.<br /><em>One shelf.</em></h2></Reveal>
+          <Reveal><h2>Nineteen courses.<br /><em>One <ShelfWord /></em></h2></Reveal>
           <Reveal delay={120} className="library-intro">
             <p>Every spine is a pathway. Hover to lift a book, click to pull it out and look inside.</p>
             <SlidingTabs label="Highlight a discipline" items={tabs} active={highlight} onChange={(id) => { setHighlight(id); setSelected(null); }} />
@@ -386,7 +409,7 @@ function Lab() {
       <Curtain color="var(--paper)" />
       <div className="wrap lab-center">
         <SectionIndex n="04" label="Inside the lab" light />
-        <Reveal><h2>Theory is spoken.<br /><em>Mastery is built.</em></h2></Reveal>
+        <Reveal><h2>Theory is spoken.<br /><em>Mastery is <BuiltWord /></em></h2></Reveal>
         <Reveal delay={100}><p className="lab-lead">Step inside our Puliampatti lab. Every learner works at their own station, with high-speed internet and backup power — so practice never pauses.</p></Reveal>
 
         <Reveal className="pano-wrap" delay={120}>
@@ -442,7 +465,7 @@ function Faq() {
       <div className="wrap faq-grid">
         <div>
           <SectionIndex n="07" label="Questions" />
-          <Reveal><h2>Before you<br /><em>begin.</em></h2></Reveal>
+          <Reveal><h2>Before you<br /><em><BeginWord /></em></h2></Reveal>
           <Reveal delay={100}><p className="faq-lead">Still unsure? <a href={whatsappFor('Hi, I have a question about courses at CSC Puliampatti.')} target="_blank" rel="noreferrer">Ask us on WhatsApp</a>.</p></Reveal>
         </div>
         <Reveal className="accordion" delay={120}>
@@ -468,7 +491,7 @@ function Cta() {
         <div className="cta-rings" aria-hidden="true"><i /><i /><i /></div>
         <Reveal className="cta-copy">
           <span className="kicker light">Free 30-minute demo</span>
-          <h2>Start where you are.<br /><em>Build what’s next.</em></h2>
+          <h2>Start where <YouAreHereWord /> are.<br /><em>Build what’s next.</em></h2>
           <div className="cta-actions">
             <Button href={whatsappFor('Hi, I’d like help choosing a course and a free demo.')} variant="white">Message on WhatsApp <Icon name="arrowUpRight" size={18} /></Button>
             <a className="cta-phone" href={contact.tel}><Icon name="phone" size={17} />{contact.phone}</a>

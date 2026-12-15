@@ -9,7 +9,7 @@ export function SlidingTabs<T extends string>({ items, active, onChange, label, 
   className?: string;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
-  const [pill, setPill] = useState({ left: 0, width: 0 });
+  const [pill, setPill] = useState({ left: 0, width: 0, height: 35 });
   const [hover, setHover] = useState<T | null>(null);
 
   useLayoutEffect(() => {
@@ -17,7 +17,7 @@ export function SlidingTabs<T extends string>({ items, active, onChange, label, 
     const measure = () => {
       if (!activeEffect) return;
       const el = wrap.current?.querySelector<HTMLElement>(`[data-id="${hover ?? active}"]`);
-      if (el) setPill({ left: el.offsetLeft, width: el.offsetWidth });
+      if (el) setPill({ left: el.offsetLeft, width: el.offsetWidth, height: el.offsetHeight || 35 });
     };
     measure();
     window.addEventListener('resize', measure);
@@ -33,7 +33,16 @@ export function SlidingTabs<T extends string>({ items, active, onChange, label, 
 
   return (
     <div ref={wrap} role="tablist" aria-label={label} className={`tabs ${className}`} onPointerLeave={() => setHover(null)}>
-      <span className="tabs-pill" style={{ transform: `translate3d(${pill.left}px, 0, 0) scaleX(${pill.width / 100})` }} />
+      <span className="tabs-pill">
+        <i className="tabs-pill-cap" style={{ transform: `translate3d(${pill.left}px, 0, 0)` }} />
+        <i
+          className="tabs-pill-mid"
+          style={{
+            transform: `translate3d(${pill.left + pill.height / 2}px, 0, 0) scaleX(${Math.max(pill.width - pill.height, 0) / 100})`,
+          }}
+        />
+        <i className="tabs-pill-cap" style={{ transform: `translate3d(${pill.left + pill.width - pill.height}px, 0, 0)` }} />
+      </span>
       {items.map((item) => (
         <button key={item.id} type="button" role="tab" data-id={item.id} aria-selected={active === item.id}
           className={active === item.id ? 'is-active' : ''}

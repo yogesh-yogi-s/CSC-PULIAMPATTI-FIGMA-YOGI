@@ -235,8 +235,6 @@ export function TamilNaduMap({
         <circle className="tn-halo" r="1" fill="url(#tn-halo)" style={halo} />
         <circle className="tn-halo-ring" r="1" style={halo} />
         <g className="tn-sea">
-          <text x="812" y="640" transform="rotate(-72 812 640)">Bay of Bengal</text>
-          <text x="560" y="930">Gulf of Mannar</text>
           <g className="tn-north" transform="translate(860 64)"><path d="M0 -26 L8 6 L0 0 L-8 6 Z" /><text y="26">N</text></g>
         </g>
         <g className="tn-arcs">

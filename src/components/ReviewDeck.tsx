@@ -5,6 +5,7 @@ import { categories, reviews, whatsappFor } from '../data/site';
 import { useReducedMotion } from '../lib/hooks';
 import { Button } from './Button';
 import { Icon } from './Icon';
+import { HeardWord } from './HeadingSymbols';
 
 const count = reviews.length;
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -164,7 +165,7 @@ export function ReviewDeck() {
       <div className="reviews-pin">
         <header className="reviews-head wrap">
           <div className="section-index light"><b>06</b><i /><span>Student voices</span></div>
-          <h2 id="reviews-title">Heard in <em>the lab.</em></h2>
+          <h2 id="reviews-title"><HeardWord /> in <em>the lab.</em></h2>
           <p>What learners tell us once the course is done — in their own words.</p>
         </header>
 
