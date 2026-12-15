@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { courses } from '../data/courses';
 import { categories, contact, whatsappFor } from '../data/site';
-import { useTitle } from '../lib/hooks';
+import { useSeo } from '../lib/seo';
 import { Button } from '../components/Button';
 import { Icon, categoryIcon } from '../components/Icon';
 import { Reveal, type StyleVars } from '../components/Motion';
@@ -11,8 +11,75 @@ import { NotFound } from './NotFound';
 export function CourseDetail() {
   const { id } = useParams();
   const course = courses.find((c) => c.id === id);
-  useTitle(course ? `${course.title} · CSC Puliampatti` : 'Course not found · CSC Puliampatti');
   const [open, setOpen] = useState(0);
+
+  const courseSchema = useMemo(() => {
+    if (!course) return undefined;
+    const hours = parseInt(course.duration, 10);
+    return {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'Course',
+          name: course.title,
+          courseCode: course.code,
+          description: course.description,
+          url: `${__CSC_SITE_URL__}/courses/${course.id}`,
+          ...(hours > 0 ? { timeRequired: `PT${hours}H` } : {}),
+          educationalCredentialAwarded: 'ISO 9001:2015 Certificate (Govt code 33411)',
+          teaches: course.outcomeHighlights,
+          provider: {
+            '@type': 'EducationalOrganization',
+            name: 'CSC Computer Education — Puliampatti',
+            telephone: contact.phone,
+            address: {
+              '@type': 'PostalAddress',
+              streetAddress: 'Bala Gokulam Complex, 170 Sathy Main Rd',
+              addressLocality: 'Punjai Puliampatti',
+              addressRegion: 'Tamil Nadu',
+              postalCode: '638459',
+              addressCountry: 'IN',
+            },
+          },
+          hasCourseInstance: {
+            '@type': 'CourseInstance',
+            courseMode: 'onsite',
+            inLanguage: ['en', 'ta'],
+            location: {
+              '@type': 'Place',
+              name: 'CSC Computer Education Centre, Puliampatti',
+              address: contact.address,
+            },
+          },
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: `${__CSC_SITE_URL__}/` },
+            { '@type': 'ListItem', position: 2, name: 'Courses', item: `${__CSC_SITE_URL__}/courses` },
+            { '@type': 'ListItem', position: 3, name: course.code, item: `${__CSC_SITE_URL__}/courses/${course.id}` },
+          ],
+        },
+      ],
+    };
+  }, [course]);
+
+  useSeo(
+    course
+      ? {
+          title: `${course.title} (${course.code}) in Puliampatti · CSC Computer Education`,
+          description: `Study ${course.title} (${course.code}) at CSC Computer Education in Puliampatti. ${course.description}`,
+          path: `/courses/${course.id}`,
+          keywords: `${course.code}, ${course.title}, CSC, Puliampatti, Erode, ${course.code} course, CSC ${course.code}, ${course.code} Puliampatti, computer course, ${course.outcomeHighlights.join(', ')}, ${categories[course.category].short}, Sathyamangalam, Annur, CSC Computer Education, ${course.title} in Puliampatti`,
+          schema: courseSchema,
+        }
+      : {
+          title: 'Course not found · CSC Puliampatti',
+          description: 'Explore 19 computer courses at CSC Computer Education, Puliampatti.',
+          path: `/courses/${id ?? ''}`,
+          robots: 'noindex, nofollow',
+        },
+  );
 
   if (!course) return <NotFound message="We couldn’t find that course." />;
 

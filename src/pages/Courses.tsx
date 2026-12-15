@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { courses, type CourseCategory } from '../data/courses';
 import { categories, categoryOrder, hoursOf, whatsappFor } from '../data/site';
-import { useTitle } from '../lib/hooks';
+import { useSeo } from '../lib/seo';
 import { Button } from '../components/Button';
 import { Icon, categoryIcon } from '../components/Icon';
 import { SlidingTabs } from '../components/SlidingTabs';
@@ -11,12 +11,49 @@ import type { StyleVars } from '../components/Motion';
 type Sort = 'recommended' | 'duration';
 
 export function Courses() {
-  useTitle('All courses · CSC Puliampatti');
   const [params, setParams] = useSearchParams();
   const rawCat = params.get('cat');
   const cat: CourseCategory | 'all' = rawCat && rawCat in categories ? (rawCat as CourseCategory) : 'all';
   const q = params.get('q') ?? '';
   const sort = (params.get('sort') === 'duration' ? params.get('sort') : 'recommended') as Sort;
+
+  const catLabel = cat === 'all' ? 'Computer Courses' : `${categories[cat].label} Courses`;
+  const catalogSchema = useMemo(
+    () => ({
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'CollectionPage',
+          name: 'Computer Courses at CSC Computer Education, Puliampatti',
+          url: `${__CSC_SITE_URL__}/courses`,
+          mainEntity: {
+            '@type': 'ItemList',
+            itemListElement: courses.map((course, index) => ({
+              '@type': 'ListItem',
+              position: index + 1,
+              url: `${__CSC_SITE_URL__}/courses/${course.id}`,
+              name: `${course.code} — ${course.title}`,
+            })),
+          },
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: `${__CSC_SITE_URL__}/` },
+            { '@type': 'ListItem', position: 2, name: 'Courses', item: `${__CSC_SITE_URL__}/courses` },
+          ],
+        },
+      ],
+    }),
+    [],
+  );
+  useSeo({
+    title: `${catLabel} in Puliampatti | CSC Computer Education`,
+    description: 'Browse 19 computer courses in Puliampatti at CSC Computer Education. Compare course outlines and durations for TallyPrime, Python, programming, office applications, data science and more.',
+    path: '/courses',
+    keywords: 'courses, CSC courses, Puliampatti, computer courses, HDCA, DCA, ADCA, CCA, DMO, Tally, TallyPrime, GST, Python, Java, Full Stack, AI, Data Science, Power BI, R, Cloud, Cybersecurity, CSC Puliampatti, Tally course Puliampatti, Python course Erode',
+    schema: catalogSchema,
+  });
 
   const update = (key: string, value: string, fallback: string) =>
     setParams((prev) => {
@@ -45,8 +82,8 @@ export function Courses() {
       <header className="page-hero wrap">
         <nav className="crumbs" aria-label="Breadcrumb"><Link to="/">Home</Link><span>/</span><span aria-current="page">Courses</span></nav>
         <div className="catalog-title">
-          <h1>The <em>catalog.</em></h1>
-          <p>Nineteen practical courses across five disciplines — from your first spreadsheet to full-stack products and machine learning.</p>
+          <h1>Computer <em>courses.</em></h1>
+          <p>Looking for computer classes in Puliampatti? Compare 19 courses at CSC Computer Education, from office and accounting to programming, data and cybersecurity.</p>
         </div>
         <span className="catalog-count" aria-hidden="true">{String(list.length).padStart(2, '0')}</span>
       </header>

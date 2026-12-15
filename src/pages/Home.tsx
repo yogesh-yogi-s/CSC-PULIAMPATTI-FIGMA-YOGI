@@ -2,7 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { Link, useNavigate } from 'react-router';
 import { courses, type CourseCategory } from '../data/courses';
 import { branchHeads, categories, categoryOrder, contact, faqs, founder, whatsappFor } from '../data/site';
-import { hasWebGL, useInView, useMediaQuery, useReducedMotion, useTitle } from '../lib/hooks';
+import { hasWebGL, useInView, useMediaQuery, useReducedMotion } from '../lib/hooks';
+import { useSeo } from '../lib/seo';
 import { useIntro } from '../lib/intro';
 import { Button } from '../components/Button';
 import { BeginWord, BuiltWord, ShelfWord, YouAreHereWord } from '../components/HeadingSymbols';
@@ -521,7 +522,12 @@ function Cta() {
 
 export function Home() {
   const { introDone } = useIntro();
-  useTitle('CSC Computer Education · Puliampatti');
+  useSeo({
+    title: 'CSC Computer Education Puliampatti | Computer Courses',
+    description: 'Explore computer courses at CSC Computer Education in Puliampatti, Tamil Nadu. Learn HDCA, DCA, TallyPrime, Python, office applications and programming. Call +91 90424 73352.',
+    path: '/',
+    keywords: 'CSC, Puliampatti, education, computer, CSC Puliampatti, Punjai Puliampatti, Erode, computer courses, Tally, TallyPrime, Python, Java, HDCA, DCA, Full Stack, AI, Data Science, Cloud, Cybersecurity, CSC Computer Education, computer institute in Puliampatti',
+  });
   return (
     <main>
       <Hero />

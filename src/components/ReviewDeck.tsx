@@ -162,6 +162,8 @@ export function ReviewDeck() {
     if (e.key === 'ArrowLeft') { e.preventDefault(); goTo(active - 1); }
   };
 
+  if (count === 0) return null;
+
   return (
     <section ref={sectionRef} id="reviews" className={`reviews ${inView ? 'is-in-view' : ''} ${reduced ? 'is-static' : ''}`}
       style={{ '--cards': count } as CSSProperties} aria-labelledby="reviews-title">

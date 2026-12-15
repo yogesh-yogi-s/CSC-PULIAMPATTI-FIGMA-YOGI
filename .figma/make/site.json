@@ -1,8 +1,16 @@
 {
-  "title": "CSC PULIAMPATTI",
-  "description": "Showcases why customers should choose the company, highlighting the benefits they gain through an engaging scroll-animated roadmap.",
+  "title": "CSC Computer Education Puliampatti | Computer Courses",
+  "description": "Explore computer courses at CSC Computer Education in Puliampatti, Tamil Nadu. Learn HDCA, DCA, TallyPrime, Python, office applications and programming. Call +91 90424 73352.",
+  "language": "en-IN",
+  "siteUrl": "https://yogesh-yogi-s.github.io/CSC-PULIAMPATTI-FIGMA-YOGI",
   "robots": {
-    "index": false
+    "index": true
+  },
+  "icons": {
+    "icon": "/favicon.png"
+  },
+  "openGraph": {
+    "image": "/og-cover.png"
   },
   "accessibility": {
     "addBypassLinks": false,

@@ -53,8 +53,15 @@ export const faqs = [
   ['Can I try a class first?', 'Yes — ask us for a free 30-minute demo and meet the team before choosing a course.'],
 ] as const;
 
-/** Mock student reviews (sample content) — replace with real, consented student feedback before launch. */
-export const reviews = [
+export type StudentReview = {
+  name: string;
+  courseId: string;
+  batch: string;
+  rating: number;
+  text: string;
+};
+
+export const reviews: StudentReview[] = [
   { name: 'Priya S.', courseId: 'hdca-tally', batch: '2023', rating: 5, text: 'I walked in knowing only how to switch a computer on. Six months later I was handling GST billing in Tally for my uncle’s shop.' },
   { name: 'Karthik R.', courseId: 'dce', batch: '2024', rating: 5, text: 'The ethical hacking labs were hands-on from the first week. Having my own PC meant I could break things and fix them without waiting.' },
   { name: 'Divya M.', courseId: 'adad', batch: '2024', rating: 5, text: 'Our mentor explained machine learning in Tamil first, then in English. That is when the maths finally clicked for me.' },

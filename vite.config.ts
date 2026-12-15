@@ -3,6 +3,8 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
+import ts from "typescript";
 
 import siteConfiguration from "./.figma/make/site.json";
 
@@ -10,9 +12,17 @@ import siteConfiguration from "./.figma/make/site.json";
 export default defineConfig(({ mode }) => {
   // .figma/make/deploy-preview passes `--mode development` for cached-preview builds.
   const emitSourcemaps = mode === "development";
+  const siteUrl = (
+    process.env.VITE_SITE_URL ||
+    siteConfiguration.siteUrl ||
+    "https://yogesh-yogi-s.github.io/CSC-PULIAMPATTI-FIGMA-YOGI"
+  ).replace(/\/+$/, "");
 
   return {
     base: process.env.FIGMA_PUBLIC_URL ? `${process.env.FIGMA_PUBLIC_URL}/` : "/",
+    define: {
+      __CSC_SITE_URL__: JSON.stringify(siteUrl),
+    },
     build: {
       sourcemap: emitSourcemaps ? "inline" : false,
       minify: !emitSourcemaps,
@@ -21,6 +31,7 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
       figmaSiteConfiguration(siteConfiguration),
+      cscSeoPlugin(siteConfiguration),
       figmaErrorOverlayReplay(),
       figmaReactRefreshBoundaryFallback(),
       figmaMakeKitPlugin({ storiesGlob: "/src/**/*.stories.{ts,tsx,js,jsx}" }),
@@ -51,6 +62,7 @@ type FigmaSiteConfiguration = {
   title?: string;
   description?: string;
   language?: string;
+  siteUrl?: string;
   robots?: {
     index?: boolean;
   };
@@ -487,6 +499,484 @@ function figmaLinkedPackageSourcemaps(): Plugin {
       });
       delete map.sourceRoot;
       return { code: code.replace(sourceMappingUrl, ""), map };
+    },
+  };
+}
+
+type CourseRecord = {
+  id: string;
+  code: string;
+  title: string;
+  category: string;
+  audience: string;
+  duration: string;
+  description: string;
+  objective: string;
+  overview: string;
+  outcomeHighlights: string[];
+  prerequisites: string;
+  sections: { title: string; topics: string[] }[];
+  projects: string[];
+};
+
+type SiteRecord = {
+  contact: {
+    phone: string;
+    tel: string;
+    whatsapp: string;
+    email: string;
+    address: string;
+    map: string;
+    mapShare: string;
+    directions: string;
+    hours: string;
+  };
+  categories: Record<string, { label: string; short: string }>;
+  faqs: readonly (readonly [string, string])[];
+};
+
+function loadTsModule<T>(filePath: string): T {
+  const source = fs.readFileSync(filePath, "utf8");
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2020,
+      esModuleInterop: true,
+    },
+  });
+  const mod = { exports: {} as Record<string, unknown> };
+  const sandbox = {
+    module: mod,
+    exports: mod.exports,
+    require: () => ({}),
+  };
+  vm.runInNewContext(outputText, sandbox, { filename: filePath });
+  return mod.exports as T;
+}
+
+function escapeAttr(v: string): string {
+  return v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function escapeHtml(v: string): string {
+  return v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function replaceMetaOrTitle(
+  html: string,
+  opts: {
+    title: string;
+    description: string;
+    keywords: string;
+    canonical: string;
+    robots?: string;
+    ogImage: string;
+    dynamicSchema?: object;
+    noscriptHtml: string;
+  },
+): string {
+  const robotsVal = opts.robots ?? "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1";
+  let out = html
+    .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(opts.title)}</title>`)
+    .replace(/<meta name="description" content="[^"]*">/i, `<meta name="description" content="${escapeAttr(opts.description)}">`)
+    .replace(/<meta name="keywords" content="[^"]*">/i, `<meta name="keywords" content="${escapeAttr(opts.keywords)}">`)
+    .replace(/<meta name="robots" content="[^"]*">/i, `<meta name="robots" content="${escapeAttr(robotsVal)}">`)
+    .replace(/<link rel="canonical" href="[^"]*">/i, `<link rel="canonical" href="${escapeAttr(opts.canonical)}">`)
+    .replace(/<meta property="og:title" content="[^"]*">/i, `<meta property="og:title" content="${escapeAttr(opts.title)}">`)
+    .replace(/<meta property="og:description" content="[^"]*">/i, `<meta property="og:description" content="${escapeAttr(opts.description)}">`)
+    .replace(/<meta property="og:url" content="[^"]*">/i, `<meta property="og:url" content="${escapeAttr(opts.canonical)}">`)
+    .replace(/<meta property="og:image" content="[^"]*">/i, `<meta property="og:image" content="${escapeAttr(opts.ogImage)}">`)
+    .replace(/<meta name="twitter:title" content="[^"]*">/i, `<meta name="twitter:title" content="${escapeAttr(opts.title)}">`)
+    .replace(/<meta name="twitter:description" content="[^"]*">/i, `<meta name="twitter:description" content="${escapeAttr(opts.description)}">`)
+    .replace(/<noscript>[\s\S]*?<\/noscript>/i, `<noscript>\n${opts.noscriptHtml}\n    </noscript>`);
+
+  if (opts.dynamicSchema) {
+    out = out.replace(/<script id="csc-org-jsonld"[\s\S]*?<\/script>\s*/i, "");
+    const jsonTag = `<script id="dynamic-jsonld" type="application/ld+json">${JSON.stringify(opts.dynamicSchema)}</script>`;
+    out = out.replace("</head>", `  ${jsonTag}\n  </head>`);
+  } else {
+    out = out.replace(/<script id="csc-org-jsonld"[\s\S]*?<\/script>\s*/i, "");
+  }
+  return out;
+}
+
+/** Build-time SEO generator: meta tags, JSON-LD graphs, per-route pre-rendered HTML shells, sitemap.xml, and robots.txt. */
+function cscSeoPlugin(config: FigmaSiteConfiguration): Plugin {
+  const siteUrl = (process.env.VITE_SITE_URL || config.siteUrl || "https://yogesh-yogi-s.github.io/CSC-PULIAMPATTI-FIGMA-YOGI").replace(/\/+$/, "");
+  const indexable = config.robots?.index !== false;
+  const ogImg = config.openGraph?.image
+    ? (config.openGraph.image.startsWith("http") ? config.openGraph.image : `${siteUrl}${config.openGraph.image}`)
+    : `${siteUrl}/og-cover.png`;
+
+  const loadSeoData = () => {
+    const { courses } = loadTsModule<{ courses: CourseRecord[] }>(path.resolve(__dirname, "src/data/courses.ts"));
+    const { contact, categories, faqs } = loadTsModule<SiteRecord>(path.resolve(__dirname, "src/data/site.ts"));
+    return { courses, contact, categories, faqs };
+  };
+
+  const buildRobotsTxt = () =>
+    indexable
+      ? `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`
+      : `User-agent: *\nDisallow: /\n`;
+
+  const buildSitemapXml = () => {
+    const { courses } = loadSeoData();
+    const today = new Date().toISOString().slice(0, 10);
+    const urls = [
+      { loc: `${siteUrl}/`, changefreq: "weekly", priority: "1.0" },
+      { loc: `${siteUrl}/courses`, changefreq: "weekly", priority: "0.9" },
+      { loc: `${siteUrl}/admissions`, changefreq: "monthly", priority: "0.85" },
+      ...courses.map((c) => ({
+        loc: `${siteUrl}/courses/${c.id}`,
+        changefreq: "monthly",
+        priority: "0.85",
+      })),
+    ];
+    const entries = urls
+      .map(
+        (u) =>
+          `  <url>\n    <loc>${escapeHtml(u.loc)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`,
+      )
+      .join("\n");
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`;
+  };
+
+  return {
+    name: "csc-seo-prerender",
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const urlPath = req.url?.split("?")[0];
+        if (indexable && urlPath === "/robots.txt") {
+          res.setHeader("Content-Type", "text/plain; charset=utf-8");
+          res.end(buildRobotsTxt());
+          return;
+        }
+        if (indexable && urlPath === "/sitemap.xml") {
+          res.setHeader("Content-Type", "application/xml; charset=utf-8");
+          res.end(buildSitemapXml());
+          return;
+        }
+        next();
+      });
+    },
+    transformIndexHtml: {
+      order: "post",
+      handler(html) {
+        if (!indexable) return html;
+        const { courses, contact, faqs } = loadSeoData();
+        const orgAddress = {
+          "@type": "PostalAddress",
+          streetAddress: "Bala Gokulam Complex, 170 Sathy Main Rd",
+          addressLocality: "Punjai Puliampatti",
+          addressRegion: "Tamil Nadu",
+          postalCode: "638459",
+          addressCountry: "IN",
+        };
+        const homeGraph = {
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": ["EducationalOrganization", "LocalBusiness"],
+              "@id": `${siteUrl}/#organization`,
+              name: "CSC Computer Education — Puliampatti",
+              alternateName: [
+                "CSC Puliampatti",
+                "CSC Computer Software College Puliampatti",
+                "CSC Punjai Puliampatti",
+                "King Institute CSC Puliampatti",
+              ],
+              url: `${siteUrl}/`,
+              logo: `${siteUrl}/apple-touch-icon.png`,
+              image: ogImg,
+              description: config.description ?? "",
+              foundingDate: "1986",
+              founder: { "@type": "Person", name: "Mr. T. Iyamperumal, M.E." },
+              telephone: "+91-90424-73352",
+              email: contact.email,
+              identifier: "Govt Code 33411",
+              hasCredential: "ISO 9001:2015",
+              address: orgAddress,
+              geo: { "@type": "GeoCoordinates", latitude: 11.3508, longitude: 77.1672 },
+              hasMap: contact.mapShare,
+              sameAs: [contact.mapShare, contact.map],
+              areaServed: [
+                "Puliampatti",
+                "Punjai Puliampatti",
+                "Sathyamangalam",
+                "Annur",
+                "Gobichettipalayam",
+                "Avinashi",
+                "Mettupalayam",
+                "Erode",
+                "Coimbatore",
+                "Tamil Nadu",
+              ],
+              openingHoursSpecification: [
+                {
+                  "@type": "OpeningHoursSpecification",
+                  dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+                  opens: "09:00",
+                  closes: "19:00",
+                },
+              ],
+              hasOfferCatalog: {
+                "@type": "OfferCatalog",
+                name: "CSC Computer Education Puliampatti Courses",
+                itemListElement: courses.map((c) => ({
+                  "@type": "Course",
+                  name: c.title,
+                  courseCode: c.code,
+                  description: c.description,
+                  url: `${siteUrl}/courses/${c.id}`,
+                })),
+              },
+            },
+            {
+              "@type": "WebSite",
+              "@id": `${siteUrl}/#website`,
+              url: `${siteUrl}/`,
+              name: "CSC Computer Education · Puliampatti",
+              publisher: { "@id": `${siteUrl}/#organization` },
+              potentialAction: {
+                "@type": "SearchAction",
+                target: {
+                  "@type": "EntryPoint",
+                  urlTemplate: `${siteUrl}/courses?q={search_term_string}`,
+                },
+                "query-input": "required name=search_term_string",
+              },
+            },
+            {
+              "@type": "FAQPage",
+              mainEntity: faqs.map(([q, a]) => ({
+                "@type": "Question",
+                name: q,
+                acceptedAnswer: { "@type": "Answer", text: a },
+              })),
+            },
+          ],
+        };
+
+        const homeKeywords =
+          "CSC, Puliampatti, education, computer, CSC Puliampatti, Punjai Puliampatti, Erode, 638459, computer education, computer centre, computer class, computer courses, Tally, TallyPrime, Python, Java, HDCA, DCA, ADCA, CCA, Full Stack, AI, Data Science, Cloud, Cybersecurity, Excel, MS Office, Sathyamangalam, Annur, Gobichettipalayam, Avinashi, CSC Computer Education, CSC Computer Education Puliampatti, computer institute in Puliampatti, Tally course Puliampatti, Python course Puliampatti, computer coaching centre near me";
+
+        const seoHeadTags = [
+          `<link rel="canonical" href="${escapeAttr(`${siteUrl}/`)}">`,
+          `<link rel="alternate" hreflang="en-IN" href="${escapeAttr(`${siteUrl}/`)}">`,
+          `<link rel="alternate" hreflang="x-default" href="${escapeAttr(`${siteUrl}/`)}">`,
+          `<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">`,
+          `<meta name="theme-color" content="#f3efe6">`,
+          `<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">`,
+          `<meta name="googlebot" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">`,
+          `<meta name="keywords" content="${escapeAttr(homeKeywords)}">`,
+          `<meta name="author" content="CSC Computer Education, Puliampatti">`,
+          `<meta name="geo.region" content="IN-TN">`,
+          `<meta name="geo.placename" content="Punjai Puliampatti, Puliampatti, Erode, Tamil Nadu">`,
+          `<meta name="geo.position" content="11.3508;77.1672">`,
+          `<meta name="ICBM" content="11.3508, 77.1672">`,
+          `<meta property="og:type" content="website">`,
+          `<meta property="og:locale" content="en_IN">`,
+          `<meta property="og:site_name" content="CSC Computer Education · Puliampatti">`,
+          `<meta property="og:url" content="${escapeAttr(`${siteUrl}/`)}">`,
+          `<meta property="og:image:width" content="1200">`,
+          `<meta property="og:image:height" content="630">`,
+          `<meta property="og:image:alt" content="CSC Computer Education in Puliampatti, Tamil Nadu">`,
+          `<meta name="twitter:title" content="${escapeAttr(config.title ?? "CSC Computer Education Puliampatti")}">`,
+          `<meta name="twitter:description" content="${escapeAttr(config.description ?? "")}">`,
+          `<script id="csc-org-jsonld" type="application/ld+json">${JSON.stringify(homeGraph)}</script>`,
+        ].join("\n    ");
+
+        const homeNoscript = `<noscript>
+      <main>
+        <h1>CSC Computer Education — Puliampatti computer courses</h1>
+        <p>${escapeHtml(config.description ?? "")}</p>
+        <p>Address: ${escapeHtml(contact.address)} · Hours: ${escapeHtml(contact.hours)} · Phone: ${escapeHtml(contact.phone)}</p>
+        <h2>Courses Offered</h2>
+        <ul>${courses.map((c) => `<li><a href="/courses/${escapeAttr(c.id)}">${escapeHtml(c.code)} — ${escapeHtml(c.title)} (${escapeHtml(c.duration)})</a></li>`).join("")}</ul>
+        <h2>Frequently Asked Questions</h2>
+        <dl>${faqs.map(([q, a]) => `<dt>${escapeHtml(q)}</dt><dd>${escapeHtml(a)}</dd>`).join("")}</dl>
+      </main>
+    </noscript>`;
+
+        return html
+          .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(config.title ?? "CSC Computer Education Puliampatti")}</title>`)
+          .replace(/<meta property="og:image" content="[^"]*">/i, `<meta property="og:image" content="${escapeAttr(ogImg)}">`)
+          .replace(/<meta name="twitter:image" content="[^"]*">/i, `<meta name="twitter:image" content="${escapeAttr(ogImg)}">`)
+          .replace("</head>", `    ${seoHeadTags}\n  </head>`)
+          .replace('<div id="root"></div>', `<div id="root"></div>\n    ${homeNoscript}`);
+      },
+    },
+    closeBundle() {
+      if (!indexable) return;
+      const distDir = path.resolve(__dirname, "dist");
+      const baseIndexPath = path.join(distDir, "index.html");
+      if (!fs.existsSync(baseIndexPath)) return;
+
+      const baseHtml = fs.readFileSync(baseIndexPath, "utf8");
+      const { courses, contact, categories } = loadSeoData();
+
+      fs.writeFileSync(path.join(distDir, "robots.txt"), buildRobotsTxt(), "utf8");
+      fs.writeFileSync(path.join(distDir, "sitemap.xml"), buildSitemapXml(), "utf8");
+
+      const orgSummary = {
+        "@type": "EducationalOrganization",
+        name: "CSC Computer Education — Puliampatti",
+        telephone: contact.phone,
+        address: {
+          "@type": "PostalAddress",
+          streetAddress: "Bala Gokulam Complex, 170 Sathy Main Rd",
+          addressLocality: "Punjai Puliampatti",
+          addressRegion: "Tamil Nadu",
+          postalCode: "638459",
+          addressCountry: "IN",
+        },
+      };
+
+      // /courses catalog route
+      const coursesDir = path.join(distDir, "courses");
+      fs.mkdirSync(coursesDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(coursesDir, "index.html"),
+        replaceMetaOrTitle(baseHtml, {
+          title: "Computer Courses in Puliampatti | CSC Computer Education",
+          description:
+            "Browse 19 computer courses in Puliampatti at CSC Computer Education. Compare course outlines and durations for TallyPrime, Python, programming, office applications, data science and more.",
+          keywords:
+            "courses, CSC courses, Puliampatti, computer courses, HDCA, DCA, ADCA, CCA, DMO, Tally, TallyPrime, GST, Python, Java, C, C++, HTML, SQL, MongoDB, Django, Spring Boot, Full Stack, AI, Data Science, Power BI, R, Cloud, Hadoop, Spark, Cybersecurity, Ethical Hacking, Excel, VBA, CSC Puliampatti, computer class Puliampatti, Tally course Puliampatti, Python course Erode, coding classes Sathyamangalam, CSC Computer Education courses",
+          canonical: `${siteUrl}/courses`,
+          ogImage: ogImg,
+          dynamicSchema: {
+            "@context": "https://schema.org",
+            "@graph": [
+              {
+                "@type": "CollectionPage",
+                name: "Computer Courses at CSC Computer Education, Puliampatti",
+                url: `${siteUrl}/courses`,
+                mainEntity: {
+                  "@type": "ItemList",
+                  itemListElement: courses.map((c, idx) => ({
+                    "@type": "ListItem",
+                    position: idx + 1,
+                    url: `${siteUrl}/courses/${c.id}`,
+                    name: `${c.code} — ${c.title}`,
+                  })),
+                },
+              },
+              {
+                "@type": "BreadcrumbList",
+                itemListElement: [
+                  { "@type": "ListItem", position: 1, name: "Home", item: `${siteUrl}/` },
+                  { "@type": "ListItem", position: 2, name: "Courses", item: `${siteUrl}/courses` },
+                ],
+              },
+            ],
+          },
+          noscriptHtml: `<main><h1>All 19 Computer Courses — CSC Computer Education Puliampatti</h1><p>Address: ${escapeHtml(contact.address)} · ${escapeHtml(contact.hours)} · ${escapeHtml(contact.phone)}</p><ul>${courses.map((c) => `<li><a href="/courses/${escapeAttr(c.id)}">${escapeHtml(c.code)} · ${escapeHtml(c.title)} (${escapeHtml(c.duration)} · ${escapeHtml(categories[c.category]?.label ?? c.category)})</a> — ${escapeHtml(c.description)}</li>`).join("")}</ul></main>`,
+        }),
+        "utf8",
+      );
+
+      // /admissions route
+      const admitDir = path.join(distDir, "admissions");
+      fs.mkdirSync(admitDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(admitDir, "index.html"),
+        replaceMetaOrTitle(baseHtml, {
+          title: "Computer Course Admissions | CSC Puliampatti",
+          description:
+            "Ask about admissions and a free 30-minute demo at CSC Computer Education, Puliampatti. Choose from 19 computer courses and contact the team on +91 90424 73352.",
+          keywords:
+            "admission, enquiry, apply, demo, CSC, Puliampatti, CSC admission, computer admission, free demo, phone, contact, WhatsApp, address, timings, CSC Puliampatti, Punjai Puliampatti, Erode, 638459, Sathy Main Road, 90424 73352, Sathyamangalam, Annur, CSC Puliampatti admission, computer class admission, join computer course, CSC contact number",
+          canonical: `${siteUrl}/admissions`,
+          ogImage: ogImg,
+          dynamicSchema: {
+            "@context": "https://schema.org",
+            "@graph": [
+              {
+                "@type": "ContactPage",
+                name: "Computer Course Admissions at CSC Computer Education, Puliampatti",
+                url: `${siteUrl}/admissions`,
+              },
+              {
+                "@type": "BreadcrumbList",
+                itemListElement: [
+                  { "@type": "ListItem", position: 1, name: "Home", item: `${siteUrl}/` },
+                  { "@type": "ListItem", position: 2, name: "Admissions", item: `${siteUrl}/admissions` },
+                ],
+              },
+            ],
+          },
+          noscriptHtml: `<main><h1>Computer Course Admissions — CSC Computer Education Puliampatti</h1><p>Visit us at ${escapeHtml(contact.address)} (${escapeHtml(contact.hours)}) or call ${escapeHtml(contact.phone)} to ask about our 19 computer courses and a free 30-minute demo.</p></main>`,
+        }),
+        "utf8",
+      );
+
+      // /courses/:id pages for all 19 courses
+      for (const c of courses) {
+        const courseDir = path.join(coursesDir, c.id);
+        fs.mkdirSync(courseDir, { recursive: true });
+        const hours = parseInt(c.duration, 10);
+        const courseCanonical = `${siteUrl}/courses/${c.id}`;
+        const courseSchema = {
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "Course",
+              name: c.title,
+              courseCode: c.code,
+              description: c.description,
+              url: courseCanonical,
+              ...(hours > 0 ? { timeRequired: `PT${hours}H` } : {}),
+              educationalCredentialAwarded: "ISO 9001:2015 Certificate (Govt code 33411)",
+              teaches: c.outcomeHighlights,
+              provider: orgSummary,
+              hasCourseInstance: {
+                "@type": "CourseInstance",
+                courseMode: "onsite",
+                inLanguage: ["en", "ta"],
+                location: { "@type": "Place", name: "CSC Computer Education Centre, Puliampatti", address: contact.address },
+              },
+            },
+            {
+              "@type": "BreadcrumbList",
+              itemListElement: [
+                { "@type": "ListItem", position: 1, name: "Home", item: `${siteUrl}/` },
+                { "@type": "ListItem", position: 2, name: "Courses", item: `${siteUrl}/courses` },
+                { "@type": "ListItem", position: 3, name: c.code, item: courseCanonical },
+              ],
+            },
+          ],
+        };
+
+        fs.writeFileSync(
+          path.join(courseDir, "index.html"),
+          replaceMetaOrTitle(baseHtml, {
+            title: `${c.title} (${c.code}) in Puliampatti · CSC Computer Education`,
+            description: `Study ${c.title} (${c.code}) at CSC Computer Education in Puliampatti. ${c.description}`,
+            keywords: `${c.code}, ${c.title}, CSC, Puliampatti, Erode, ${c.code} course, CSC ${c.code}, ${c.code} Puliampatti, computer course, ${c.outcomeHighlights.join(", ")}, ${categories[c.category]?.short ?? c.category}, Sathyamangalam, Annur, CSC Computer Education, ${c.title} in Puliampatti`,
+            canonical: courseCanonical,
+            ogImage: ogImg,
+            dynamicSchema: courseSchema,
+            noscriptHtml: `<main><h1>${escapeHtml(c.title)} (${escapeHtml(c.code)})</h1><p>${escapeHtml(c.duration)} · ${escapeHtml(categories[c.category]?.label ?? c.category)} · ISO 9001:2015 Certificate</p><p>${escapeHtml(c.description)}</p><p>${escapeHtml(c.objective)}</p><h2>Syllabus</h2><ul>${c.sections.map((s) => `<li><strong>${escapeHtml(s.title)}</strong>: ${escapeHtml(s.topics.join("; "))}</li>`).join("")}</ul><p>Enquire: ${escapeHtml(contact.phone)} · ${escapeHtml(contact.address)}</p></main>`,
+          }),
+          "utf8",
+        );
+      }
+
+      // 404.html fallback for static hosts
+      fs.writeFileSync(
+        path.join(distDir, "404.html"),
+        replaceMetaOrTitle(baseHtml, {
+          title: "Page not found · CSC Computer Education Puliampatti",
+          description: "Explore 19 computer courses at CSC Computer Education, Puliampatti.",
+          keywords: "CSC, Puliampatti, CSC Computer Education, computer courses Puliampatti",
+          canonical: `${siteUrl}/`,
+          robots: "noindex, nofollow",
+          ogImage: ogImg,
+          noscriptHtml: `<main><h1>Page not found</h1><p><a href="/">Return to CSC Computer Education Puliampatti</a> or <a href="/courses">browse all 19 courses</a>.</p></main>`,
+        }),
+        "utf8",
+      );
     },
   };
 }

@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { courses } from '../data/courses';
 import { categories, categoryOrder, contact, whatsappFor } from '../data/site';
-import { useTitle } from '../lib/hooks';
+import { useSeo } from '../lib/seo';
 import { Icon } from '../components/Icon';
 import { BeginWord, YouAreHereWord } from '../components/HeadingSymbols';
 
@@ -39,7 +39,34 @@ function CoursesInlineCue() {
 }
 
 export function Admissions() {
-  useTitle('Admissions · CSC Computer Education, Puliampatti');
+  const admitSchema = useMemo(
+    () => ({
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'ContactPage',
+          name: 'Computer Course Admissions at CSC Computer Education, Puliampatti',
+          url: `${__CSC_SITE_URL__}/admissions`,
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: `${__CSC_SITE_URL__}/` },
+            { '@type': 'ListItem', position: 2, name: 'Admissions', item: `${__CSC_SITE_URL__}/admissions` },
+          ],
+        },
+      ],
+    }),
+    [],
+  );
+
+  useSeo({
+    title: 'Computer Course Admissions | CSC Puliampatti',
+    description: 'Ask about admissions and a free 30-minute demo at CSC Computer Education, Puliampatti. Choose from 19 computer courses and contact the team on +91 90424 73352.',
+    path: '/admissions',
+    keywords: 'admission, enquiry, apply, demo, CSC, Puliampatti, CSC admission, computer admission, free demo, phone, contact, WhatsApp, CSC Puliampatti, Erode, 638459, 90424 73352, Sathyamangalam, Annur, CSC Puliampatti admission, join computer course',
+    schema: admitSchema,
+  });
 
   const firstCourse = courses.find((c) => c.category === categoryOrder[0]) ?? courses[0];
   const [name, setName] = useState('');
